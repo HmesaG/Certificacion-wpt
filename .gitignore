@@ -98,3 +98,15 @@ panel.err.log
 panel.restart.out.log
 panel.restart.err.log
 *.log
+
+# ============================================
+# Test Outputs & Temporary Folders
+# ============================================
+sim_excel_test_*/
+tmp_verify_ecf/
+row_8_data.json
+temp_excel_out.json
+excel_debug_data.json
+validacion_completa.json
+heads_filtered.json
+ecf_columns.txt
