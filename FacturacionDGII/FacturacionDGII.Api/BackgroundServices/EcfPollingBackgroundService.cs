@@ -46,8 +46,8 @@ namespace FacturacionDGII.Api.BackgroundServices
                     _logger.LogError(ex, "Error occurred executing ECF Polling work.");
                 }
 
-                // Wait for 1 minute before next poll
-                await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                // Wait before next poll — interval configurable via DgiiConfig:PollingIntervalMinutes
+                await Task.Delay(TimeSpan.FromMinutes(_options.PollingIntervalMinutes), stoppingToken);
             }
 
             _logger.LogInformation("ECF Polling Background Service is stopping.");
@@ -160,16 +160,5 @@ namespace FacturacionDGII.Api.BackgroundServices
             return null;
         }
 
-        private static bool IsB2CSummaryMessage(string? message)
-        {
-            if (string.IsNullOrWhiteSpace(message))
-            {
-                return false;
-            }
-
-            return message.Contains("resumen b2c", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("enviar por resumen b2c", StringComparison.OrdinalIgnoreCase)
-                || message.Contains("no es válida por este canal", StringComparison.OrdinalIgnoreCase);
-        }
     }
 }

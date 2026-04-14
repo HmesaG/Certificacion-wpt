@@ -9,6 +9,7 @@ namespace FacturacionDGII.Core.Models
         public string RfceStoragePath { get; set; } = "StoredRFCEs";
         public string AcecfStoragePath { get; set; } = "StoredACECFs";
         public string AcecfSignedStoragePath { get; set; } = "StoredACECFsSigned";
+        public int PollingIntervalMinutes { get; set; } = 1;
         public DgiiEndpoints Endpoints { get; set; } = new();
     }
 

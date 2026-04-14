@@ -17,7 +17,7 @@ namespace FacturacionDGII.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.25")
+                .HasAnnotation("ProductVersion", "8.0.26")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -59,9 +59,11 @@ namespace FacturacionDGII.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal?>("MontoImpuestoAdicional")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("MontoPeriodo")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal?>("MontoTotal")
@@ -85,17 +87,32 @@ namespace FacturacionDGII.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("TipoEcf")
-                        .IsRequired()
                         .HasMaxLength(2)
                         .HasColumnType("nvarchar(2)");
 
                     b.Property<string>("TrackId")
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<decimal?>("ValorPagar")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_EcfDocuments_CreatedAt");
+
+                    b.HasIndex("EstadoRespuestaDGII")
+                        .HasDatabaseName("IX_EcfDocuments_Status");
+
+                    b.HasIndex("RncEmisor")
+                        .HasDatabaseName("IX_EcfDocuments_RncEmisor");
+
+                    b.HasIndex("TrackId")
+                        .HasDatabaseName("IX_EcfDocuments_TrackId");
+
+                    b.HasIndex("RncEmisor", "EstadoRespuestaDGII")
+                        .HasDatabaseName("IX_EcfDocuments_RncEmisor_Status");
 
                     b.ToTable("EcfDocuments");
                 });

@@ -640,7 +640,7 @@ namespace FacturacionDGII.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error signing/sending: {ex.Message}");
+                _logger?.LogError(ex, "Error signing/sending ECF: {Message}", ex.Message);
                 return new SendResponse
                 {
                     IsSuccess = false,
@@ -669,7 +669,7 @@ namespace FacturacionDGII.Infrastructure.Services
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error checking status: {ex.Message}");
+                _logger?.LogError(ex, "Error checking ECF status for TrackId {TrackId}: {Message}", trackId, ex.Message);
                 return null;
             }
         }
@@ -705,7 +705,6 @@ namespace FacturacionDGII.Infrastructure.Services
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Error firmando XML: {Message}", ex.Message);
-                Console.WriteLine($"Error signing XML: {ex.Message}");
                 throw; // Re-lanzar para que el caller sepa que falló
             }
         }

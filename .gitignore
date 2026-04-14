@@ -3,8 +3,11 @@
 # ============================================
 # Environment Files (NEVER commit .env files)
 # ============================================
-*.env
-!*.env.example
+.env
+.env.cert
+.env.prod
+.env.test
+!.env.example
 
 # ============================================
 # Build outputs
@@ -21,7 +24,12 @@ obj/
 # Logs
 # ============================================
 *.log
+*.err.log
+*.out.log
 dgii_*.log
+api-run.log
+build-diagnostic.log
+panel.*.log
 
 # ============================================
 # Python
@@ -30,9 +38,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .Python
-.env/
 .venv/
-env/
 venv/
 
 # ============================================
@@ -50,21 +56,41 @@ venv/
 # ============================================
 GeneratedXMLs/*
 !GeneratedXMLs/.gitkeep
-Signed/
-tmp/
+StoredXMLs/
+StoredRFCEs/
+StoredACECFs/
+StoredACECFsSigned/
+StoredXMLsSimulated/
+StoredRFCEsSimulated/
+FacturacionDGII/FacturacionDGII.Api/StoredXMLs/
+FacturacionDGII/FacturacionDGII.Api/StoredRFCEs/
+FacturacionDGII/FacturacionDGII.Api/StoredACECFs/
+FacturacionDGII/FacturacionDGII.Api/StoredACECFsSigned/
+FacturacionDGII/FacturacionDGII.Api/StoredXMLsSimulated/
+FacturacionDGII/FacturacionDGII.Api/StoredRFCEsSimulated/
+FacturacionDGII/FacturacionDGII.Api/Simulacion_Paso4/
+FacturacionDGII/FacturacionDGII.Api/tmp/
 
 # ============================================
-# Samples (optional - uncomment if you want to keep samples)
-# ============================================
-# samples/
-
-# ============================================
-# Archive
+# Archive (legacy code)
 # ============================================
 Archive_*/
 
 # ============================================
-# Database
+# Sensitive Data & Certificates
+# ============================================
+Certificado/
+*.p12
+*.pfx
+
+# ============================================
+# Data files with real invoice data
+# ============================================
+*.xlsx
+*.xls
+
+# ============================================
+# Database local files
 # ============================================
 *.mdf
 *.ldf
@@ -77,36 +103,22 @@ Archive_*/
 Thumbs.db
 
 # ============================================
-# Sensitive Data & Certificates
+# Debug / Temporal files
 # ============================================
-Certificado/
-*.p12
-*.pfx
-
-# ============================================
-# Local Stored Data (Invoices/RFCEs)
-# ============================================
-StoredXMLs/
-StoredRFCEs/
-FacturacionDGII/FacturacionDGII.Api/StoredXMLs/
-FacturacionDGII/FacturacionDGII.Api/StoredRFCEs/
-dgii_generator.log
-api-run.log
-build-diagnostic.log
-panel.out.log
-panel.err.log
-panel.restart.out.log
-panel.restart.err.log
-*.log
-
-# ============================================
-# Test Outputs & Temporary Folders
-# ============================================
+debug_*.py
+check_*.py
+tmp_*.cs
+tmp_*.xml
+*_debug*.json
+temp_*.json
+row_*.json
+headers_filtered.json
+ecf_columns.txt
 sim_excel_test_*/
 tmp_verify_ecf/
-row_8_data.json
-temp_excel_out.json
-excel_debug_data.json
-validacion_completa.json
-heads_filtered.json
-ecf_columns.txt
+.codex-logs/
+
+# ============================================
+# Samples (XMLs de prueba generados)
+# ============================================
+samples/*.xml
