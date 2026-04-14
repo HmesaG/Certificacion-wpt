@@ -45,6 +45,9 @@ namespace FacturacionDGII.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("EmpresaId")
+                        .HasColumnType("int");
+
                     b.Property<string>("EstadoRespuestaDGII")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -102,6 +105,9 @@ namespace FacturacionDGII.Infrastructure.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("IX_EcfDocuments_CreatedAt");
 
+                    b.HasIndex("EmpresaId")
+                        .HasDatabaseName("IX_EcfDocuments_EmpresaId");
+
                     b.HasIndex("EstadoRespuestaDGII")
                         .HasDatabaseName("IX_EcfDocuments_Status");
 
@@ -115,6 +121,67 @@ namespace FacturacionDGII.Infrastructure.Migrations
                         .HasDatabaseName("IX_EcfDocuments_RncEmisor_Status");
 
                     b.ToTable("EcfDocuments");
+                });
+
+            modelBuilder.Entity("FacturacionDGII.Core.Models.Empresa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Ambiente")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Certification");
+
+                    b.Property<string>("CertificatePassword")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CertificatePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaModificacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RazonSocial")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Rnc")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Rnc")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Empresas_Rnc");
+
+                    b.ToTable("Empresas");
+                });
+
+            modelBuilder.Entity("FacturacionDGII.Core.Models.EcfDocument", b =>
+                {
+                    b.HasOne("FacturacionDGII.Core.Models.Empresa", "Empresa")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Empresa");
                 });
 #pragma warning restore 612, 618
         }

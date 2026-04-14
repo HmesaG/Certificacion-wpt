@@ -11,8 +11,8 @@ namespace FacturacionDGII.Core.Models
         public string? TrackId { get; set; }
         public string? Status { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        
-        // Additional fields if needed
+
+        // Additional fields
         public string? TipoEcf { get; set; }
         public string? RncEmisor { get; set; }
         public decimal? MontoTotal { get; set; }
@@ -25,5 +25,14 @@ namespace FacturacionDGII.Core.Models
         public string? CodigoSeguridadeCF { get; set; }
         public string? MensajeDGII { get; set; }
         public string? RespuestaDGIIRaw { get; set; }
+
+        // ── Multi-empresa (Fase 8) ─────────────────────────────────────────────
+        /// <summary>
+        /// FK opcional a la tabla Empresas.
+        /// null = empresa configurada por defecto en appsettings (compatibilidad hacia atrás).
+        /// </summary>
+        public int? EmpresaId { get; set; }
+        public Empresa? Empresa { get; set; }
     }
 }
+

@@ -11,11 +11,13 @@ namespace FacturacionDGII.Infrastructure.Data
         }
 
         public DbSet<EcfDocument> EcfDocuments { get; set; }
+        public DbSet<Empresa> Empresas { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
-            
+
+            // ── EcfDocument ───────────────────────────────────────────────────
             modelBuilder.Entity<EcfDocument>(entity =>
             {
                 entity.HasKey(e => e.Id);
@@ -42,6 +44,32 @@ namespace FacturacionDGII.Infrastructure.Data
                     .HasDatabaseName("IX_EcfDocuments_CreatedAt");
                 entity.HasIndex(e => new { e.RncEmisor, e.EstadoRespuestaDGII })
                     .HasDatabaseName("IX_EcfDocuments_RncEmisor_Status");
+
+                // FK optional to Empresa (null = empresa por defecto de appsettings)
+                entity.HasOne(e => e.Empresa)
+                    .WithMany()
+                    .HasForeignKey(e => e.EmpresaId)
+                    .IsRequired(false)
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                entity.HasIndex(e => e.EmpresaId)
+                    .HasDatabaseName("IX_EcfDocuments_EmpresaId");
+            });
+
+            // ── Empresa ───────────────────────────────────────────────────────
+            modelBuilder.Entity<Empresa>(entity =>
+            {
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Rnc).IsRequired().HasMaxLength(11);
+                entity.Property(e => e.RazonSocial).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.Ambiente).HasMaxLength(20).HasDefaultValue("Certification");
+                entity.Property(e => e.CertificatePath).HasMaxLength(500);
+                entity.Property(e => e.CertificatePassword).HasMaxLength(100);
+
+                // RNC debe ser único por empresa
+                entity.HasIndex(e => e.Rnc)
+                    .IsUnique()
+                    .HasDatabaseName("IX_Empresas_Rnc");
             });
         }
     }

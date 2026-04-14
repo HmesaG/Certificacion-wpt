@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -22,16 +21,22 @@ namespace FacturacionDGII.Infrastructure.Services
 {
     public class ECFService : IECFService
     {
-        private static readonly object _lock = new object();
-        private static string? _cachedToken;
-        private static DateTime _tokenExpiration;
         private readonly DgiiOptions _options;
         private readonly string _xsdDirectory;
         private readonly ILogger<ECFService>? _logger;
+        private readonly ITokenService _tokenService;
+        private readonly IDgiiXmlSigner _xmlSigner;
 
-        public ECFService(IOptions<DgiiOptions> options, string? xsdDirectory = null, ILogger<ECFService>? logger = null)
+        public ECFService(
+            IOptions<DgiiOptions> options,
+            ITokenService tokenService,
+            IDgiiXmlSigner xmlSigner,
+            string? xsdDirectory = null,
+            ILogger<ECFService>? logger = null)
         {
             _options = options.Value;
+            _tokenService = tokenService;
+            _xmlSigner = xmlSigner;
             _xsdDirectory = xsdDirectory ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "XSD");
             _logger = logger;
         }
@@ -432,60 +437,11 @@ namespace FacturacionDGII.Infrastructure.Services
             return normalized;
         }
 
-        public async Task<string> GetToken()
-        {
-            lock (_lock)
-            {
-                if (!string.IsNullOrEmpty(_cachedToken) && DateTime.UtcNow < _tokenExpiration)
-                {
-                    return _cachedToken;
-                }
-            }
+        /// <summary>Obtiene token usando el certificado configurado (con caché automático).</summary>
+        public Task<string> GetToken() => _tokenService.GetTokenAsync()!;
 
-            var token = await GetToken(_options.CertificatePath, _options.CertificatePassword);
-            lock (_lock)
-            {
-                if (!string.IsNullOrEmpty(token))
-                {
-                    _cachedToken = token;
-                    _tokenExpiration = DateTime.UtcNow.AddMinutes(50);
-                }
-            }
-            return token!;
-        }
-
-        public async Task<string> GetToken(string certPath, string certPass)
-        {
-            try
-            {
-                _logger?.LogInformation("Obteniendo token de DGII...");
-
-                // Get seed from DGII
-                RestApi authApi = new RestApi(_options.Endpoints.Semilla);
-                await authApi.GetRequest(null, null);
-                string semillaXml = authApi.response;
-                _logger?.LogDebug("Seed obtenida de DGII");
-
-                // Sign the seed XML
-                XmlDocument doc = new XmlDocument();
-                doc.LoadXml(semillaXml);
-                X509Certificate2 cert = new X509Certificate2(certPath, certPass, X509KeyStorageFlags.MachineKeySet);
-                _ = new XmlSigned(doc, cert);
-                _logger?.LogDebug("Seed firmada con certificado");
-
-                // Send signed seed to get token (send as string, not file)
-                RestApi valApi = new RestApi(_options.Endpoints.ValidarSemilla);
-                string token = await valApi.PostRequest(doc.OuterXml, null, null);
-                _logger?.LogInformation("Token obtenido exitosamente");
-
-                return token;
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Error obteniendo token: {Message}", ex.Message);
-                return null;
-            }
-        }
+        /// <summary>Obtiene token con credenciales de certificado explícitas (sin caché).</summary>
+        public Task<string> GetToken(string certPath, string certPass) => _tokenService.GetTokenAsync(certPath, certPass)!;
 
         public async Task<SendResponse> SignAndSend(string xmlContent, string fileName)
         {
@@ -562,11 +518,10 @@ namespace FacturacionDGII.Infrastructure.Services
                 var isResumenEndpoint = endpoint.Contains("recepcionfc", StringComparison.OrdinalIgnoreCase);
                 string token = await GetToken();
 
-                // Sign XML
+                // Sign XML via dedicated signer service
+                string preSigned = _xmlSigner.Sign(xmlContent);
                 XmlDocument doc = new XmlDocument();
-                doc.LoadXml(xmlContent);
-                X509Certificate2 cert = new X509Certificate2(_options.CertificatePath, _options.CertificatePassword, X509KeyStorageFlags.MachineKeySet);
-                _ = new XmlSigned(doc, cert);
+                doc.LoadXml(preSigned);
 
                 // Save signed XML to temp file
                 tempFile = Path.Combine(Path.GetTempPath(), fileName);
@@ -674,39 +629,14 @@ namespace FacturacionDGII.Infrastructure.Services
             }
         }
 
+        /// <summary>
+        /// Firma un XML sin validación XSD previa.
+        /// La validación XSD debe hacerse después de firmar si es necesario.
+        /// </summary>
         public string SignXml(string xmlContent, bool validateXsd = false)
         {
-            try
-            {
-                _logger?.LogInformation("Iniciando firma de XML...");
-
-                // NO validar XSD antes de firmar - el XML sin firmar siempre fallará
-                // La validación XSD se hace después de firmar si es necesario
-
-                XmlDocument doc = new XmlDocument();
-                doc.LoadXml(xmlContent);
-                X509Certificate2 cert = new X509Certificate2(_options.CertificatePath, _options.CertificatePassword, X509KeyStorageFlags.MachineKeySet);
-                _ = new XmlSigned(doc, cert);
-                _logger?.LogInformation("XML firmado exitosamente");
-
-                // Return properly formatted XML with declaration
-                var settings = new XmlWriterSettings
-                {
-                    Indent = true,
-                    OmitXmlDeclaration = false,
-                    Encoding = new System.Text.UTF8Encoding(false)
-                };
-
-                using var stringWriter = new Utf8StringWriter();
-                using var xmlWriter = XmlWriter.Create(stringWriter, settings);
-                doc.Save(xmlWriter);
-                return NormalizeXmlDeclaration(stringWriter.ToString());
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Error firmando XML: {Message}", ex.Message);
-                throw; // Re-lanzar para que el caller sepa que falló
-            }
+            // Delegamos directamente al servicio dedicado de firma
+            return _xmlSigner.Sign(xmlContent);
         }
 
         /// <summary>

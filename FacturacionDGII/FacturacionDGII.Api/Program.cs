@@ -24,6 +24,9 @@ builder.Services.AddSwaggerGen();
 builder.Services.Configure<DgiiOptions>(builder.Configuration.GetSection("DgiiConfig"));
 
 // Dependency Injection
+// Fase 6: Servicios especializados extraídos de ECFService
+builder.Services.AddScoped<ITokenService, DgiiTokenService>();      // Scoped: caché de token por request/scope
+builder.Services.AddSingleton<IDgiiXmlSigner, DgiiXmlSignerService>(); // Singleton: sin estado mutable
 builder.Services.AddScoped<IECFService, ECFService>();
 builder.Services.AddScoped<IExcelMappingService, ExcelMappingService>();
 builder.Services.AddScoped<IRfceDocumentService, RfceDocumentService>();
