@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Portal de Certificación e-CF</title>
+  <desc id="desc">Icono del portal con fondo oscuro y gradiente azul violeta.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="392" cy="120" r="72" fill="rgba(129,140,248,0.18)"/>
+  <circle cx="122" cy="402" r="88" fill="rgba(192,132,252,0.16)"/>
+  <rect x="118" y="132" width="276" height="248" rx="32" fill="rgba(15,23,42,0.85)" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>
+  <path d="M170 194h172M170 242h172M170 290h118" stroke="url(#accent)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M170 348h104" stroke="#94a3b8" stroke-width="20" stroke-linecap="round"/>
+  <path d="M322 314c0 33-27 60-60 60s-60-27-60-60 27-60 60-60 60 27 60 60Z" fill="url(#accent)" opacity="0.95"/>
+  <path d="M262 282v64M230 314h64" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
+</svg>

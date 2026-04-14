@@ -1,0 +1,92 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use App\Libraries\SignManager;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\File;
+
+Route::match(['get', 'post'], '/fe/recepcion/api/ecf', function(Request $request) {
+    if ($request->isMethod('get')) {
+        return response('OK', 200)->header('Content-Type', 'text/plain');
+    }
+
+    try {
+        Log::debug("Intento de recepción eCF detectado.");
+
+        if ($request->hasFile('xml')) {
+            $body = file_get_contents($request->file('xml')->getRealPath());
+            $nombreReal = $request->file('xml')->getClientOriginalName();
+        } else {
+            $body = $request->getContent();
+            $nombreReal = "eCF_".now()->format('YmdHis')."_".uniqid().".xml";
+        }
+
+        if (empty($body)) {
+            Log::warning("Cuerpo recibido vacío");
+            return response()->json(['error' => 'Contenido vacío'], 400);
+        }
+
+        // Remover los namespaces (xmlns y prefijos) para que simplexml lea todo transparente
+        $bodyClean = preg_replace('/(<\/?)([a-zA-Z0-9_]+:)/', '$1', $body);
+        $bodyClean = preg_replace('/\s+xmlns(?:[:a-zA-Z0-9_]+)?="[^"]*"/i', '', $bodyClean);
+
+        $xml = simplexml_load_string($bodyClean);
+        if ($xml === false) {
+            Log::error("XML Malformado");
+            return response()->json(['error' => 'XML Malformado'], 400);
+        }
+        $array = json_decode(json_encode($xml), true);
+
+        $rncVendedor = $array['Encabezado']['Emisor']['RNCEmisor'] ?? null;
+        $rncComprador = $array['Encabezado']['Comprador']['RNCComprador'] ?? null;
+        $eNCF = $array['Encabezado']['IdDoc']['eNCF'] ?? 'N/A';
+        $rncCarpeta = $rncComprador ?? 'Desconocido'; 
+
+        $dirRecepcion = "/var/www/html/laravel/public/$rncCarpeta/recepcion";
+        $dirAcuse = "/var/www/html/laravel/public/$rncCarpeta/acuse/firmas";
+
+        if (!File::isDirectory($dirRecepcion)) File::makeDirectory($dirRecepcion, 0755, true);
+        if (!File::isDirectory($dirAcuse)) File::makeDirectory($dirAcuse, 0755, true);
+
+        $pathRecepcion = "$dirRecepcion/$nombreReal";
+        $pathAcuseOriginal = "/var/www/html/laravel/public/$rncCarpeta/acuse/$nombreReal";
+        $pathAcuseFirmado = "$dirAcuse/$nombreReal";
+
+        File::put($pathRecepcion, $body);
+
+        $xmlAcuse = '<?xml version="1.0" encoding="utf-8"?>
+        <ARECF xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+            <DetalleAcusedeRecibo>
+                <Version>1.0</Version>
+                <RNCEmisor>'.$rncVendedor.'</RNCEmisor>
+                <RNCComprador>'.$rncComprador.'</RNCComprador>
+                <eNCF>'.$eNCF.'</eNCF>
+                <Estado>0</Estado>
+                <FechaHoraAcuseRecibo>'.now()->format('d-m-Y H:i:s').'</FechaHoraAcuseRecibo>
+            </DetalleAcusedeRecibo>  
+        </ARECF>';
+
+        File::put($pathAcuseOriginal, $xmlAcuse);
+
+        // --- VALORES REEMPLAZADOS POR EL EDITOR ---
+        $sign = new SignManager(); 
+        $sign->signXmlAcuse('{{RUTA_CERT}}', '{{PASSWORD_CERT}}', $pathAcuseOriginal, $nombreReal, $rncCarpeta);
+
+        return response()->file($pathAcuseFirmado, ['Content-Type' => 'application/xml']);
+
+    } catch (\Exception $e) {
+        Log::error("Fallo recepcion: " . $e->getMessage());
+        return response()->json(['error' => 'Error Interno ' . $e->getMessage()], 500);
+    }
+});
+
+Route::get('/fe/aprobacioncomercial/api/ecf', function(Request $request){
+   //header('Access-Control-Allow-Origin: *');
+   return response('OK', 200);
+});
+
+Route::post('/fe/aprobacioncomercial/api/ecf', function(Request $request){
+   //header('Access-Control-Allow-Origin: *');
+   return response('Respuesta Exitosa!', 200);
+});

@@ -1,0 +1,100 @@
+# DGII Certification - .gitignore
+
+# ============================================
+# Environment Files (NEVER commit .env files)
+# ============================================
+*.env
+!*.env.example
+
+# ============================================
+# Build outputs
+# ============================================
+[Ff]acturacionDGII/**/[Bb]in/
+[Ff]acturacionDGII/**/[Oo]bj/
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+
+# ============================================
+# Logs
+# ============================================
+*.log
+dgii_*.log
+
+# ============================================
+# Python
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.env/
+.venv/
+env/
+venv/
+
+# ============================================
+# IDE
+# ============================================
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# ============================================
+# Generated files (keep structure, not content)
+# ============================================
+GeneratedXMLs/*
+!GeneratedXMLs/.gitkeep
+Signed/
+tmp/
+
+# ============================================
+# Samples (optional - uncomment if you want to keep samples)
+# ============================================
+# samples/
+
+# ============================================
+# Archive
+# ============================================
+Archive_*/
+
+# ============================================
+# Database
+# ============================================
+*.mdf
+*.ldf
+*.sdf
+
+# ============================================
+# OS
+# ============================================
+.DS_Store
+Thumbs.db
+
+# ============================================
+# Sensitive Data & Certificates
+# ============================================
+Certificado/
+*.p12
+*.pfx
+
+# ============================================
+# Local Stored Data (Invoices/RFCEs)
+# ============================================
+StoredXMLs/
+StoredRFCEs/
+FacturacionDGII/FacturacionDGII.Api/StoredXMLs/
+FacturacionDGII/FacturacionDGII.Api/StoredRFCEs/
+dgii_generator.log
+api-run.log
+build-diagnostic.log
+panel.out.log
+panel.err.log
+panel.restart.out.log
+panel.restart.err.log
+*.log

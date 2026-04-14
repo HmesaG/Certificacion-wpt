@@ -1,0 +1,2 @@
+DELETE FROM EcfDocuments;
+GO

@@ -1,0 +1,453 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using FacturacionDGII.Core.Interfaces;
+using FacturacionDGII.Core.Models;
+using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json.Linq;
+
+namespace FacturacionDGII.Api.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class AprobacionComercialController : ControllerBase
+    {
+        private readonly IAcecfDocumentService _acecfService;
+        private readonly IECFService _ecfService;
+        private readonly ISendLogService _sendLogService;
+
+        public AprobacionComercialController(
+            IAcecfDocumentService acecfService,
+            IECFService ecfService,
+            ISendLogService sendLogService)
+        {
+            _acecfService = acecfService;
+            _ecfService = ecfService;
+            _sendLogService = sendLogService;
+        }
+
+        [HttpGet("documents")]
+        public async Task<IActionResult> GetDocuments()
+        {
+            var docs = await _acecfService.ListAsync();
+            return Ok(docs.OrderBy(d => d.Sequence));
+        }
+
+        [HttpGet("xml/{encf}")]
+        public async Task<IActionResult> GetXml(string encf, [FromQuery] bool signed = false)
+        {
+            var content = await _acecfService.GetXmlContentAsync(encf, signed);
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return NotFound(new { error = "XML no encontrado." });
+            }
+
+            return Content(content, "text/xml");
+        }
+
+        [HttpGet("download/{encf}")]
+        public async Task<IActionResult> DownloadXml(string encf, [FromQuery] bool signed = false)
+        {
+            var doc = await _acecfService.GetByEncfAsync(encf);
+            if (doc == null)
+            {
+                return NotFound(new { error = "Documento ACECF no encontrado." });
+            }
+
+            string? path = signed ? doc.SignedFilePath : doc.FilePath;
+            string? fileName = signed ? doc.SignedFileName : doc.FileName;
+            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+            {
+                return NotFound(new { error = "XML no encontrado." });
+            }
+
+            var bytes = await System.IO.File.ReadAllBytesAsync(path);
+            return File(bytes, "application/xml", fileName ?? $"{doc.ENcf}.xml");
+        }
+
+        [HttpDelete("all")]
+        public async Task<IActionResult> ClearAll()
+        {
+            int deleted = await _acecfService.ClearAsync();
+            return Ok(new { message = "Documentos ACECF eliminados.", deleted });
+        }
+
+        [HttpPost("process-excel")]
+        public async Task<IActionResult> ProcessExcel(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+            {
+                return BadRequest(new { error = "No file uploaded." });
+            }
+
+            string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xlsx");
+            try
+            {
+                using (var stream = new FileStream(tempPath, FileMode.Create))
+                {
+                    await file.CopyToAsync(stream);
+                }
+
+                int generated = await _acecfService.GenerateFromExcelAsync(tempPath);
+                return Ok(new { message = $"Generados {generated} documentos ACECF.", generatedCount = generated });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+            finally
+            {
+                if (System.IO.File.Exists(tempPath))
+                {
+                    System.IO.File.Delete(tempPath);
+                }
+            }
+        }
+
+        [HttpPost("validate/{encf}")]
+        public async Task<IActionResult> Validate(string encf, [FromQuery] bool signed = false)
+        {
+            var result = await _acecfService.ValidateAsync(encf, signed);
+            if (!result.IsValid)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        [HttpPost("sign/{encf}")]
+        public async Task<IActionResult> Sign(string encf)
+        {
+            try
+            {
+                var doc = await _acecfService.SignAsync(encf);
+                return Ok(new
+                {
+                    doc.ENcf,
+                    doc.Status,
+                    doc.Message,
+                    doc.SignedFileName
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [HttpPost("sign-all")]
+        public async Task<IActionResult> SignAll()
+        {
+            var docs = await _acecfService.ListAsync();
+            int signedCount = 0;
+            int failedCount = 0;
+            var results = new List<object>();
+
+            foreach (var doc in docs)
+            {
+                try
+                {
+                    var signed = await _acecfService.SignAsync(doc.ENcf);
+                    signedCount++;
+                    results.Add(new { encf = signed.ENcf, success = true, status = signed.Status, message = signed.Message });
+                }
+                catch (Exception ex)
+                {
+                    failedCount++;
+                    results.Add(new { encf = doc.ENcf, success = false, message = ex.Message });
+                }
+            }
+
+            return Ok(new { message = $"Firmados {signedCount} ACECF.", signedCount, failedCount, results });
+        }
+
+        [HttpPost("send/{encf}")]
+        public async Task<IActionResult> Send(string encf)
+        {
+            var outcome = await SendDocumentAsync(encf, "acecf-send");
+            if (!outcome.Success)
+            {
+                return BadRequest(new { error = outcome.ErrorMessage });
+            }
+
+            return Ok(outcome.Payload);
+        }
+
+        [HttpPost("send-all")]
+        public async Task<IActionResult> SendAll()
+        {
+            var docs = await _acecfService.ListAsync();
+            int sentCount = 0;
+            int failedCount = 0;
+            var results = new List<object>();
+
+            foreach (var doc in docs)
+            {
+                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-send-all");
+                if (outcome.Success)
+                {
+                    sentCount++;
+                }
+                else
+                {
+                    failedCount++;
+                }
+
+                results.Add(outcome.Payload ?? new { encf = doc.ENcf, success = false, message = outcome.ErrorMessage });
+            }
+
+            return Ok(new { message = $"Procesados {docs.Count} ACECF.", sentCount, failedCount, results });
+        }
+
+        [HttpPost("resend-rejected")]
+        public async Task<IActionResult> ResendRejected()
+        {
+            var docs = (await _acecfService.ListAsync())
+                .Where(d => string.Equals(d.Status, "Rechazado", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(d.EstadoRespuestaDGII, "Rechazado", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(d.CodigoRespuestaDGII, "2", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            int resentCount = 0;
+            int failedCount = 0;
+            var results = new List<object>();
+
+            foreach (var doc in docs)
+            {
+                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-resend");
+                if (outcome.Success)
+                {
+                    resentCount++;
+                }
+                else
+                {
+                    failedCount++;
+                }
+
+                results.Add(outcome.Payload ?? new { encf = doc.ENcf, success = false, message = outcome.ErrorMessage });
+            }
+
+            return Ok(new { message = $"Reenvio ACECF completado.", resentCount, failedCount, results });
+        }
+
+        [HttpPost("status/{encf}")]
+        public async Task<IActionResult> GetStatus(string encf)
+        {
+            var doc = await _acecfService.GetByEncfAsync(encf);
+            if (doc == null)
+            {
+                return NotFound(new { error = "Documento ACECF no encontrado." });
+            }
+
+            if (string.IsNullOrWhiteSpace(doc.TrackId))
+            {
+                return Ok(new
+                {
+                    encf = doc.ENcf,
+                    status = doc.Status,
+                    codigo = doc.CodigoRespuestaDGII,
+                    estado = doc.EstadoRespuestaDGII,
+                    message = doc.Message ?? "La respuesta de aprobacion comercial no expone TrackId en este documento.",
+                    rawResponse = doc.RawResponse
+                });
+            }
+
+            try
+            {
+                string token = await _ecfService.GetToken();
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    return BadRequest(new { error = "No fue posible obtener token DGII." });
+                }
+
+                string response = await _ecfService.CheckStatus(token, doc.TrackId);
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    return BadRequest(new { error = "No se obtuvo respuesta de consulta de estado." });
+                }
+
+                var dgiiResult = ParseDgiiResponse(response);
+                doc.CodigoRespuestaDGII = dgiiResult.Code;
+                doc.EstadoRespuestaDGII = dgiiResult.State;
+                doc.Status = dgiiResult.State ?? doc.Status;
+                doc.Message = dgiiResult.DisplayMessage ?? doc.Message;
+                doc.RawResponse = response;
+                await _acecfService.SaveAsync(doc);
+                await AppendLogAsync(doc, "acecf-status", doc.Status, doc.Message);
+
+                return Ok(new
+                {
+                    encf = doc.ENcf,
+                    status = doc.Status,
+                    codigo = doc.CodigoRespuestaDGII,
+                    estado = doc.EstadoRespuestaDGII,
+                    message = doc.Message,
+                    rawResponse = doc.RawResponse
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        [HttpGet("send-log")]
+        public async Task<IActionResult> GetSendLog()
+        {
+            var entries = await _sendLogService.GetEntriesAsync();
+            var filtered = entries
+                .Where(entry => !string.IsNullOrWhiteSpace(entry.Channel) && entry.Channel.StartsWith("acecf", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(e => e.Sequence)
+                .ToList();
+
+            return Ok(filtered);
+        }
+
+        private async Task<(bool Success, string? ErrorMessage, object? Payload)> SendDocumentAsync(string encf, string channel)
+        {
+            try
+            {
+                var doc = await _acecfService.GetByEncfAsync(encf);
+                if (doc == null)
+                {
+                    return (false, "Documento ACECF no encontrado.", null);
+                }
+
+                if (string.IsNullOrWhiteSpace(doc.SignedFilePath) || !System.IO.File.Exists(doc.SignedFilePath))
+                {
+                    doc = await _acecfService.SignAsync(doc.ENcf);
+                }
+
+                string signedXml = await System.IO.File.ReadAllTextAsync(doc.SignedFilePath!);
+                var response = await _ecfService.SendSignedAprobacionComercial(signedXml, doc.SignedFileName ?? doc.FileName);
+                var dgiiResult = ParseDgiiResponse(response.RawResponse);
+
+                bool finalSuccess = response.IsSuccess
+                    || string.Equals(dgiiResult.Code, "01", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(dgiiResult.State, "Aceptado", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(dgiiResult.State, "OK", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(dgiiResult.State, "Recibido", StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrWhiteSpace(dgiiResult.State) && dgiiResult.State.Contains("Aprobada", StringComparison.OrdinalIgnoreCase));
+
+                doc.TrackId = dgiiResult.TrackId ?? response.TrackId;
+                doc.CodigoRespuestaDGII = dgiiResult.Code;
+                doc.EstadoRespuestaDGII = dgiiResult.State;
+                doc.Status = !string.IsNullOrWhiteSpace(dgiiResult.State)
+                    ? dgiiResult.State!
+                    : (finalSuccess ? "Enviado" : "Rechazado");
+                doc.Message = dgiiResult.DisplayMessage ?? response.ErrorMessage;
+                doc.RawResponse = response.RawResponse;
+                doc.UpdatedAt = DateTime.UtcNow;
+                await _acecfService.SaveAsync(doc);
+                await AppendLogAsync(doc, channel, doc.Status, doc.Message);
+
+                if (!finalSuccess && string.IsNullOrWhiteSpace(doc.CodigoRespuestaDGII))
+                {
+                    return (false, response.ErrorMessage ?? "DGII rechazo el documento.", new
+                    {
+                        encf = doc.ENcf,
+                        success = false,
+                        status = doc.Status,
+                        message = doc.Message
+                    });
+                }
+
+                return (true, null, new
+                {
+                    encf = doc.ENcf,
+                    success = finalSuccess,
+                    status = doc.Status,
+                    code = doc.CodigoRespuestaDGII,
+                    state = doc.EstadoRespuestaDGII,
+                    trackId = doc.TrackId,
+                    message = doc.Message
+                });
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message, null);
+            }
+        }
+
+        private async Task AppendLogAsync(AcecfDocumentInfo doc, string channel, string? status, string? message)
+        {
+            await _sendLogService.AppendAsync(new SendLogEntry
+            {
+                DocumentId = null,
+                NCF = doc.ENcf,
+                TipoEcf = "ACECF",
+                Channel = channel,
+                Status = status,
+                Approved = ResolveApproved(status),
+                TrackId = doc.TrackId,
+                Message = message
+            });
+        }
+
+        private static bool? ResolveApproved(string? status)
+        {
+            if (string.Equals(status, "Aceptado", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(status) && status.Contains("Aprobada", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            if (string.Equals(status, "Rechazado", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(status, "Error", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(status) && status.Contains("Rechazada", StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            return null;
+        }
+
+        private static DgiiResponseInfo ParseDgiiResponse(string? rawResponse)
+        {
+            if (string.IsNullOrWhiteSpace(rawResponse))
+            {
+                return new DgiiResponseInfo(null, null, null, null);
+            }
+
+            try
+            {
+                var json = JObject.Parse(rawResponse);
+                var code = json["codigo"]?.ToString();
+                var state = json["estado"]?.ToString() ?? json["Estado"]?.ToString();
+                var trackId = json["trackId"]?.ToString();
+
+                string? details = null;
+                if (json["mensaje"] is JArray messageArray)
+                {
+                    details = string.Join("; ", messageArray.Select(item => item?.ToString()).Where(value => !string.IsNullOrWhiteSpace(value)));
+                }
+                else if (json["mensaje"] != null)
+                {
+                    details = json["mensaje"]?.ToString();
+                }
+                else if (json["mensajes"] is JArray messagesArray)
+                {
+                    details = string.Join("; ", messagesArray
+                        .Select(item => item?["valor"]?.ToString() ?? item?.ToString())
+                        .Where(value => !string.IsNullOrWhiteSpace(value)));
+                }
+
+                var summary = string.IsNullOrWhiteSpace(details)
+                    ? $"{state ?? "Sin estado"}{(string.IsNullOrWhiteSpace(code) ? string.Empty : $" (codigo {code})")}"
+                    : $"{state ?? "Sin estado"}{(string.IsNullOrWhiteSpace(code) ? string.Empty : $" (codigo {code})")}: {details}";
+
+                return new DgiiResponseInfo(code, state, trackId, summary);
+            }
+            catch
+            {
+                return new DgiiResponseInfo(null, null, null, rawResponse);
+            }
+        }
+
+        private sealed record DgiiResponseInfo(string? Code, string? State, string? TrackId, string? DisplayMessage);
+    }
+}

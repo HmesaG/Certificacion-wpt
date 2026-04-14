@@ -1,0 +1,48 @@
+openapi: 3.0.0
+info:
+  title: "APIAutenticacion"
+  description: "APIAutenticacion"
+  version: "20260409203231"
+servers:
+  - url: https://wptsoftwares.giize.com/WPTexecutor/fe/autenticacion/api
+paths:
+  /semilla:
+    get:
+      tags:
+        - DGIIServiciosWPT  
+      operationId: "DGIIServiciosWPT.APIAutenticacion.ObtenerSemilla"
+      summary: "ObtenerSemilla"
+      
+      responses:
+        200:
+          description: "Successful operation"
+        404:
+          description: "Not found"
+
+  /validacioncertificado:
+    post:
+      tags:
+        - DGIIServiciosWPT  
+      operationId: "DGIIServiciosWPT.APIAutenticacion.ValidarCertificado"
+      summary: "ValidarCertificado"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidarCertificadoInput"
+      
+      responses:
+        200:
+          description: "Successful operation"
+        404:
+          description: "Not found"
+
+components:
+  schemas:
+    ValidarCertificadoInput:  
+      properties:
+        SemillaFirmadaXml:
+          type: "string"
+  
+ 

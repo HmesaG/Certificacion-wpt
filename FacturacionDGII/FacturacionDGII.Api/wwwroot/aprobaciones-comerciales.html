@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" href="/logo-app.png" type="image/png">
+    <title>Aprobaciones Comerciales - Antigravity</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/portal-styles.css">
+    <style>
+        .loading { display: none; margin-left: 1rem; color: var(--primary); font-weight: 600; }
+        .btn-tab.active { background: var(--primary); color: white; }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" aria-label="Navegaci&#243;n principal">
+            <div class="sidebar-header">
+                <div class="sidebar-title">Navegaci&#243;n</div>
+            </div>
+            <nav class="nav-links">
+                <a class="nav-link" href="/">
+                    <strong>Pruebas de Datos e-CF</strong>
+                    <span>Panel principal de carga y env&#237;o</span>
+                </a>
+                <a class="nav-link active" href="/aprobaciones-comerciales.html">
+                    <strong>Aprobaciones Comerciales</strong>
+                    <span>Gesti&#243;n del flujo ACECF</span>
+                </a>
+                <a class="nav-link" href="/simulacion-ecf.html">
+                    <strong>Simulaci&#243;n</strong>
+                    <span>Seguimiento de metas paso 4</span>
+                </a>
+                <a class="nav-link" href="/instructivo-operativo.html">
+                    <strong>Instructivo</strong>
+                    <span>Gu&#237;a operativa y soporte</span>
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <div class="eyebrow">Flujo ACECF</div>
+                <h1>Aprobaciones Comerciales</h1>
+                <p>Gesti&#243;n centralizada para la generaci&#243;n, firma y env&#237;o de documentos ACECF.</p>
+            </header>
+
+            <div class="actions mt-8">
+                <button class="btn" onclick="document.getElementById('fileInput').click()">
+                    <span class="icon" aria-hidden="true">+</span> Cargar Excel
+                </button>
+                <input type="file" id="fileInput" accept=".xlsx" onchange="uploadFile(this)" style="display:none">
+                
+                <button class="btn btn-outline" onclick="loadDocuments()">
+                    <span class="icon" aria-hidden="true">&#8635;</span> Actualizar
+                </button>
+                <button class="btn btn-outline btn-outline-primary" onclick="signAll()">
+                    <span class="icon" aria-hidden="true">&#9998;</span> Firmar Todos
+                </button>
+                <button class="btn btn-outline btn-outline-success" onclick="sendAll()">
+                    <span class="icon" aria-hidden="true">&#8594;</span> Enviar Todos
+                </button>
+                <button class="btn btn-outline" onclick="resendRejected()">
+                    <span class="icon" aria-hidden="true">&#8634;</span> Reenviar Rechazados
+                </button>
+                <button class="btn btn-outline btn-outline-danger" onclick="clearAll()">
+                    <span class="icon" aria-hidden="true">&times;</span> Limpiar ACECF
+                </button>
+                <span id="loadingText" class="loading">Procesando...</span>
+            </div>
+
+            <div id="noticeBar" class="notice my-4" style="display:none"></div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="card p-4">
+                    <span class="stat-label">Total</span>
+                    <div class="text-3xl font-bold" id="statTotal">0</div>
+                </div>
+                <div class="card p-4">
+                    <span class="stat-label">Firmados</span>
+                    <div class="text-3xl font-bold" id="statSigned">0</div>
+                </div>
+                <div class="card p-4">
+                    <span class="stat-label">Aceptados</span>
+                    <div class="text-3xl font-bold text-success" id="statAccepted">0</div>
+                </div>
+                <div class="card p-4">
+                    <span class="stat-label">Rechazados</span>
+                    <div class="text-3xl font-bold text-danger" id="statRejected">0</div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 mb-6">
+                <button class="btn btn-small btn-tab active" onclick="switchPanel('panelDocs', this)">Documentos</button>
+                <button class="btn btn-small btn-tab" onclick="switchPanel('panelLogs', this)">Log de env&#237;os</button>
+            </div>
+
+            <section id="panelDocs" class="panel tab-panel">
+                <div class="section-title">
+                    <h2>ACECF</h2>
+                    <span class="table-meta">Hoja: ACEECF_Generadas</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>ENCF</th>
+                                <th>ESTADO</th>
+                                <th>ESTATUS DGII</th>
+                                <th>MENSAJE</th>
+                                <th>ACCIONES</th>
+                            </tr>
+                        </thead>
+                        <tbody id="documentsTable">
+                            <tr><td colspan="6" class="text-center py-8 text-muted">Cargando datos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="panelLogs" class="panel tab-panel" style="display:none">
+                <div class="section-title">
+                    <h2>Logs ACECF</h2>
+                    <span class="table-meta">Historial de comunicaciones</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>ENCF</th>
+                                <th>Estado</th>
+                                <th>Respuesta</th>
+                                <th>TrackID</th>
+                            </tr>
+                        </thead>
+                        <tbody id="logsTable">
+                            <tr><td colspan="5" class="text-center py-8 text-muted">No hay logs disponibles.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const apiBase = '/api/AprobacionComercial';
+        let noticeTimer = null;
+
+        function showLoading(show) {
+            document.getElementById('loadingText').style.display = show ? 'inline-block' : 'none';
+        }
+
+        function showNotice(msg, type = 'success') {
+            const bar = document.getElementById('noticeBar');
+            bar.textContent = msg;
+            bar.className = `notice ${type} my-4`;
+            bar.style.display = 'block';
+            if (noticeTimer) clearTimeout(noticeTimer);
+            noticeTimer = setTimeout(() => { bar.style.display = 'none'; }, 5000);
+        }
+
+        async function uploadFile(input) {
+            if (!input.files || input.files.length === 0) return;
+            showLoading(true);
+            const formData = new FormData();
+            formData.append('file', input.files[0]);
+            try {
+                const res = await fetch(`${apiBase}/process-excel`, { method: 'POST', body: formData });
+                const data = await res.json();
+                if (res.ok) {
+                    showNotice(data.message, 'success');
+                    loadDocuments();
+                } else {
+                    showNotice(data.error || 'Error al procesar archivo', 'error');
+                }
+            } catch (err) {
+                showNotice('Error de conexi\u00f3n', 'error');
+            } finally {
+                showLoading(false);
+                input.value = '';
+            }
+        }
+
+        async function loadDocuments() {
+            try {
+                const [docsRes, logsRes] = await Promise.all([
+                    fetch(`${apiBase}/documents`),
+                    fetch(`${apiBase}/send-log`)
+                ]);
+                const docs = await docsRes.json();
+                const logs = await logsRes.json();
+                renderDocs(docs);
+                renderLogs(logs);
+                updateStats(docs);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderDocs(docs) {
+            const tbody = document.getElementById('documentsTable');
+            if (docs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-muted">No hay documentos.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = docs.map((d, i) => `
+                <tr>
+                    <td>${i+1}</td>
+                    <td><strong>${d.eNcf}</strong></td>
+                    <td><span class="status-badge ${getStatusClass(d.status)}">${d.status}</span></td>
+                    <td>${d.estadoRespuestaDGII || '-'}</td>
+                    <td><small>${d.message || ''}</small></td>
+                    <td>
+                        <div class="flex gap-2">
+                            <button class="btn btn-small btn-outline" onclick="signOne('${d.eNcf}')">Firmar</button>
+                            <button class="btn btn-small btn-outline" onclick="sendOne('${d.eNcf}')">Enviar</button>
+                            <button class="btn btn-small btn-outline" onclick="checkOne('${d.eNcf}')">Estado</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderLogs(logs) {
+            const tbody = document.getElementById('logsTable');
+            if (logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-muted">No hay logs.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = logs.reverse().map(l => `
+                <tr>
+                    <td>${new Date(l.timestamp).toLocaleString()}</td>
+                    <td>${l.ncf}</td>
+                    <td><span class="status-badge ${getStatusClass(l.status)}">${l.status}</span></td>
+                    <td><small>${l.message || ''}</small></td>
+                    <td>${l.trackId || '-'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function updateStats(docs) {
+            document.getElementById('statTotal').textContent = docs.length;
+            document.getElementById('statSigned').textContent = docs.filter(d => d.status === 'Firmado').length;
+            document.getElementById('statAccepted').textContent = docs.filter(d => d.status === 'Aceptado' || d.estadoRespuestaDGII === 'Aceptado').length;
+            document.getElementById('statRejected').textContent = docs.filter(d => d.status === 'Rechazado' || d.estadoRespuestaDGII === 'Rechazado').length;
+        }
+
+        function getStatusClass(status) {
+            if (!status) return '';
+            const s = status.toLowerCase();
+            if (s.includes('aceptado') || s.includes('ok')) return 'status-success';
+            if (s.includes('rechazado') || s.includes('error')) return 'status-danger';
+            if (s.includes('firmado')) return 'status-info';
+            if (s.includes('enviado')) return 'status-warning';
+            return '';
+        }
+
+        function switchPanel(id, btn) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+            document.getElementById(id).style.display = 'block';
+            document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        async function signOne(encf) {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/sign/${encf}`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(res.ok ? `Firmado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function sendOne(encf) {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/send/${encf}`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(res.ok ? `Enviado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function checkOne(encf) {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/status/${encf}`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(res.ok ? `Estado actualizado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function signAll() {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/sign-all`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(data.message, res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function sendAll() {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/send-all`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(data.message, res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function resendRejected() {
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/resend-rejected`, { method: 'POST' });
+                const data = await res.json();
+                showNotice(data.message, res.ok ? 'success' : 'error');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        async function clearAll() {
+            if (!confirm('\u00bfEst\u00e1s seguro de limpiar todos los ACECF?')) return;
+            showLoading(true);
+            try {
+                const res = await fetch(`${apiBase}/all`, { method: 'DELETE' });
+                const data = await res.json();
+                showNotice(data.message, 'success');
+                loadDocuments();
+            } finally { showLoading(false); }
+        }
+
+        // Init
+        loadDocuments();
+        setInterval(loadDocuments, 30000);
+    </script>
+</body>
+</html>

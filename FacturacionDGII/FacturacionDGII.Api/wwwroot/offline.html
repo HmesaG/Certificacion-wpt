@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <title>Sin conexión | Portal e-CF</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --primary: #6366f1;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, #1e293b, #020617 80%);
+      color: var(--text);
+      font-family: 'Outfit', sans-serif;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .card {
+      max-width: 520px;
+      padding: 3rem 2rem;
+      border-radius: 1.5rem;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    h1 {
+      margin: 0 0 1rem;
+      font-size: 2.5rem;
+      font-weight: 600;
+      background: linear-gradient(to bottom right, #fff, #94a3b8);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p {
+      margin: 0.75rem 0;
+      color: var(--text-muted);
+      line-height: 1.6;
+      font-size: 1.1rem;
+    }
+
+    .brand-tag {
+      display: inline-block;
+      margin-top: 1.5rem;
+      padding: 0.5rem 1rem;
+      border-radius: 2rem;
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 0.875rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .icon-offline {
+      font-size: 4rem;
+      margin-bottom: 1.5rem;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="icon-offline">📡</span>
+    <h1>Sin conexión</h1>
+    <p>El portal se instaló correctamente como PWA, pero actualmente no detectamos acceso a la red para consultar los documentos.</p>
+    <p>Refresca la página una vez que recuperes el acceso a internet para continuar con el proceso de certificación.</p>
+    <div class="brand-tag">Portal e-CF V1.0</div>
+  </div>
+</body>
+</html>

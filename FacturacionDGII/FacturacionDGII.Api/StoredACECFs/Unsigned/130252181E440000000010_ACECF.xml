@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<ACECF>
+  <DetalleAprobacionComercial>
+    <Version>1.0</Version>
+    <RNCEmisor>131880681</RNCEmisor>
+    <eNCF>E440000000010</eNCF>
+    <FechaEmision>01-04-2020</FechaEmision>
+    <MontoTotal>170150.00</MontoTotal>
+    <RNCComprador>130252181</RNCComprador>
+    <Estado>1</Estado>
+    <FechaHoraAprobacionComercial>21-03-2026 18:23:59</FechaHoraAprobacionComercial>
+  </DetalleAprobacionComercial>
+</ACECF>

@@ -1,0 +1,35 @@
+openapi: 3.0.0
+info:
+  title: "APIRecepcion"
+  description: "APIRecepcion"
+  version: "20260409203231"
+servers:
+  - url: https://wptsoftwares.giize.com/WPTexecutor/fe/recepcion/api
+paths:
+  /ecf:
+    post:
+      tags:
+        - DGIIServiciosWPT  
+      operationId: "DGIIServiciosWPT.APIRecepcion.RecibirEcf"
+      summary: "RecibirEcf"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecibirEcfInput"
+      
+      responses:
+        200:
+          description: "Successful operation"
+        404:
+          description: "Not found"
+
+components:
+  schemas:
+    RecibirEcfInput:  
+      properties:
+        XmlEcf:
+          type: "string"
+  
+ 

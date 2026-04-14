@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulación Viva - Paso 4 - Antigravity</title>
+    <link rel="icon" href="/logo-app.png" type="image/png">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="stylesheet" href="/portal-styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
+    <style>
+        /* ── RFCE highlight row ── */
+        tr.rfce-row {
+            background: linear-gradient(90deg, rgba(234, 179, 8, 0.06) 0%, transparent 100%);
+            border-left: 3px solid #eab308;
+        }
+        tr.rfce-row td:first-child { padding-left: 10px; }
+
+        /* Badge RFCE */
+        .badge-rfce {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(234, 179, 8, 0.15);
+            color: #f59e0b;
+            border: 1px solid rgba(234, 179, 8, 0.35);
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        .badge-rfce::before { content: '⬡'; font-size: 0.8rem; }
+
+        /* Checkbox column */
+        th.col-check, td.col-check {
+            width: 40px;
+            text-align: center;
+            padding-left: 8px;
+            padding-right: 0;
+        }
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: #6366f1;
+        }
+
+        /* Filas con monto bajo (< 250) */
+        tr.low-amount-row {
+            background: linear-gradient(90deg, rgba(239,68,68,0.08) 0%, transparent 100%);
+            border-left: 3px solid #ef4444;
+        }
+        tr.low-amount-row td:first-child { padding-left: 10px; }
+        .badge-low-amount {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: rgba(239,68,68,0.15); color: #f87171;
+            border: 1px solid rgba(239,68,68,0.3); border-radius: 6px;
+            padding: 2px 7px; font-size: 0.7rem; font-weight: 700;
+        }
+
+        /* Toolbar ECF */
+        .ecf-toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; padding: 12px 16px;
+            background: rgba(99,102,241,0.06);
+            border: 1px solid rgba(99,102,241,0.2);
+            border-radius: 10px 10px 0 0;
+        }
+        .ecf-toolbar-left { display: flex; align-items: center; gap: 10px; }
+        .ecf-selected-count { font-size: 0.82rem; color: #818cf8; font-weight: 600; }
+
+        /* Toolbar above RFCE table */
+        .rfce-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(234, 179, 8, 0.05);
+            border: 1px solid rgba(234, 179, 8, 0.2);
+            border-radius: 10px 10px 0 0;
+            margin-bottom: 0;
+        }
+        .rfce-toolbar-left { display: flex; align-items: center; gap: 10px; }
+        .rfce-selected-count {
+            font-size: 0.82rem;
+            color: #f59e0b;
+            font-weight: 600;
+        }
+
+        /* Enviar seleccionados button */
+        .btn-rfce-send {
+            background: linear-gradient(135deg, #d97706, #f59e0b);
+            color: #0f0f0f;
+            font-weight: 700;
+            border: none;
+        }
+        .btn-rfce-send:hover { opacity: 0.88; }
+        .btn-rfce-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        /* RFCE tab pill */
+        .tab-btn.rfce-tab { position: relative; }
+        .tab-btn.rfce-tab .rfce-pill {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(234, 179, 8, 0.18);
+            color: #f59e0b;
+            border-radius: 99px;
+            padding: 1px 7px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        .busy-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(7, 11, 26, 0.72);
+            backdrop-filter: blur(4px);
+            z-index: 9999;
+        }
+        .busy-overlay.active { display: flex; }
+        .busy-card {
+            width: min(420px, calc(100vw - 32px));
+            padding: 22px 20px;
+            border-radius: 18px;
+            border: 1px solid rgba(99, 102, 241, 0.28);
+            background: linear-gradient(180deg, rgba(18, 27, 54, 0.97), rgba(10, 15, 31, 0.98));
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+            text-align: center;
+        }
+        .busy-spinner {
+            width: 42px;
+            height: 42px;
+            margin: 0 auto 14px;
+            border-radius: 50%;
+            border: 3px solid rgba(165, 180, 252, 0.22);
+            border-top-color: #818cf8;
+            animation: spinBusy 0.85s linear infinite;
+        }
+        .busy-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #eef2ff;
+            margin-bottom: 6px;
+        }
+        .busy-message {
+            font-size: 0.88rem;
+            line-height: 1.45;
+            color: #cbd5e1;
+        }
+        body.is-busy { overflow: hidden; }
+        .notice-stack {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10000;
+            width: min(380px, calc(100vw - 24px));
+        }
+        .notice {
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(15, 23, 42, 0.96);
+            color: #e5e7eb;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+            font-size: 0.88rem;
+            line-height: 1.4;
+        }
+        .notice-success { border-color: rgba(16, 185, 129, 0.35); color: #d1fae5; }
+        .notice-error { border-color: rgba(239, 68, 68, 0.35); color: #fee2e2; }
+        .notice-info { border-color: rgba(96, 165, 250, 0.35); color: #dbeafe; }
+        @keyframes spinBusy {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="busyOverlay" class="busy-overlay" aria-live="polite" aria-busy="true">
+        <div class="busy-card">
+            <div class="busy-spinner"></div>
+            <div class="busy-title">Procesando accion</div>
+            <div id="busyMessage" class="busy-message">Espere un momento...</div>
+        </div>
+    </div>
+    <div id="noticeStack" class="notice-stack" aria-live="polite"></div>
+    <div class="app-layout">
+        <aside class="sidebar" aria-label="Navegación principal">
+            <div class="sidebar-header">
+                <div class="sidebar-title">Navegación</div>
+            </div>
+            <nav class="nav-links">
+                <a class="nav-link" href="/">
+                    <strong>Pruebas de Datos e-CF</strong>
+                    <span>Panel principal de carga y envío</span>
+                </a>
+                <a class="nav-link" href="/aprobaciones-comerciales.html">
+                    <strong>Aprobaciones Comerciales</strong>
+                    <span>Gestión del flujo ACECF</span>
+                </a>
+                <a class="nav-link active" href="/simulacion-ecf.html">
+                    <strong>Simulación</strong>
+                    <span>Seguimiento de metas paso 4</span>
+                </a>
+                <a class="nav-link" href="/instructivo-operativo.html">
+                    <strong>Instructivo</strong>
+                    <span>Guía operativa y soporte</span>
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <div class="eyebrow">Paso 4: Certificación</div>
+                <h1>Simulación de Operaciones Reales</h1>
+                <p>Monitoreo y ejecución de pruebas para la etapa final de certificación.</p>
+            </header>
+
+            <div class="tab-bar">
+                <button class="tab-btn active" onclick="switchTab('tab-live', this)">Simulación Viva</button>
+                <button class="tab-btn rfce-tab" onclick="switchTab('tab-rfce-sim', this)">
+                    RFCE Simulados <span class="rfce-pill" id="rfceCountPill">0</span>
+                </button>
+                <button class="tab-btn" onclick="switchTab('tab-history', this)">Log de Simulación</button>
+            </div>
+
+            <!-- ═══════════════════ SIMULACIÓN VIVA (ECF) ═══════════════════ -->
+            <div id="tab-live" class="tab-panel active">
+                <div class="section-title">
+                    <h2>Panel de Simulación Viva — e-CF</h2>
+                    <span class="table-meta">Comprobantes electrónicos listados desde la base de datos de simulación</span>
+                    <div style="margin-left: auto; display:flex; gap: 8px;">
+                        <button class="btn btn-outline" style="border-color:#ef4444; color:#ef4444;" onclick="limpiarSimulaciones()">
+                            Limpiar Simulaciones
+                        </button>
+                        <div style="display:flex; align-items:center; gap:4px; border:1px solid #10b981; border-radius:8px; padding:2px 6px; background:rgba(16,185,129,0.05);">
+                            <span style="font-size:0.7rem; color:#10b981; font-weight:700;">Incremento:</span>
+                            <input type="number" id="inputIncrementoENCF" value="13" min="1" step="1"
+                                style="width:50px; background:transparent; border:none; color:#10b981; font-weight:700; outline:none; text-align:center;">
+                            <button class="btn btn-outline btn-small" style="border:none; color:#10b981; padding:4px 8px;" onclick="aumentarENCFExcel()">
+                                Aplicar
+                            </button>
+                        </div>
+                        <button class="btn btn-outline" style="border-color:#34d399; color:#34d399;" onclick="abrirExcel()">
+                            Abrir Excel
+                        </button>
+                        <button class="btn btn-outline" style="border-color:#eab308; color:#eab308;" onclick="regenerarSimulacion()">
+                            Regenerar Simulación Completa
+                        </button>
+                        <button class="btn btn-primary" onclick="loadLiveDocuments(true)">
+                            ↻ Actualizar Lista
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Toolbar selección ECF -->
+                <div class="ecf-toolbar">
+                    <div class="ecf-toolbar-left">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+                            <input type="checkbox" id="ecfSelectAll" onchange="toggleSelectAllEcf(this)">
+                            Seleccionar todos
+                        </label>
+                        <span class="ecf-selected-count" id="ecfSelectedCount">0 seleccionados</span>
+                        <span style="font-size:0.75rem;color:#f87171;" title="Filas con monto &lt; 250">
+                            ● Resaltado = monto &lt; 250
+                        </span>
+                    </div>
+                    <button class="btn btn-primary" id="btnEnviarEcf" disabled onclick="enviarEcfSeleccionados()">
+                        ↑ Enviar Seleccionados
+                    </button>
+                </div>
+
+                <div class="card" style="border-radius:0 0 12px 12px;border-top:none;margin-top:0;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="col-check"></th>
+                                <th>ID</th>
+                                <th>e-CF</th>
+                                <th>NCF</th>
+                                <th>Estado</th>
+                                <th>Monto</th>
+                                <th>DGII Status</th>
+                                <th style="width: 200px;">Control Viva</th>
+                            </tr>
+                        </thead>
+                        <tbody id="liveDocList">
+                            <!-- JS populate -->
+                        </tbody>
+                    </table>
+                    <div id="liveEmptyState" class="empty-state">No hay documentos ECF listos para simulación.</div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════ RFCE SIMULADOS ═══════════════════ -->
+            <div id="tab-rfce-sim" class="tab-panel">
+                <div class="section-title">
+                    <h2>RFCE Simulados</h2>
+                    <span class="table-meta">Documentos de Resumen Fiscal de Comprobantes Electrónicos listos para envío de simulación</span>
+                    <button class="btn btn-primary" style="margin-left: auto;" onclick="loadRfceSimulados(true)">
+                        ↻ Actualizar Lista
+                    </button>
+                </div>
+
+                <!-- Toolbar de selección y envío -->
+                <div class="rfce-toolbar">
+                    <div class="rfce-toolbar-left">
+                        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+                            <input type="checkbox" id="rfceSelectAll" onchange="toggleSelectAllRfce(this)">
+                            Seleccionar todos
+                        </label>
+                        <span class="rfce-selected-count" id="rfceSelectedCount">0 seleccionados</span>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <button class="btn btn-outline btn-small" onclick="viewSelectedRfceXml()" id="btnVerXmlRfce" disabled>
+                            Ver XML
+                        </button>
+                        <button class="btn btn-rfce-send" id="btnEnviarRfce" disabled onclick="enviarRfceSeleccionados()">
+                            ⬡ Enviar Seleccionados
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card" style="border-radius:0 0 12px 12px; border-top: none; margin-top:0;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="col-check">
+                                    <!-- checkbox header handled by toolbar -->
+                                </th>
+                                <th>#</th>
+                                <th>e-NCF</th>
+                                <th>Tipo</th>
+                                <th>Monto Total</th>
+                                <th>Estado</th>
+                                <th>Mensaje DGII</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rfceSimList">
+                            <!-- JS populate -->
+                        </tbody>
+                    </table>
+                    <div id="rfceSimEmptyState" class="empty-state">No hay RFCE simulados disponibles.</div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════ LOG ═══════════════════ -->
+            <div id="tab-history" class="tab-panel">
+                <div class="section-title">
+                    <h2>Historial de Envíos</h2>
+                    <span class="table-meta">Últimos 50 movimientos registrados en la etapa de simulación</span>
+                </div>
+                <div class="card">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Hora</th>
+                                <th>NCF</th>
+                                <th>Canal</th>
+                                <th>Estado</th>
+                                <th>Respuesta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyList">
+                            <!-- JS populate -->
+                        </tbody>
+                    </table>
+                    <div id="historyEmptyState" class="empty-state">No hay registros de envío recientes.</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- XML Modal -->
+    <div id="xmlModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Visualizador XML</h2>
+                <span class="close-modal" onclick="closeModal()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <pre><code id="xmlContentViewer" class="language-xml"></code></pre>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="printCurrentXmlRepresentation()">Impresion</button>
+                <button class="btn btn-outline" onclick="copyXml()">Copiar</button>
+                <button class="btn btn-primary" onclick="downloadModalXml()">Descargar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiBase = '/api/Facturacion';
+        const simApiBase = '/api/simulacion-ecf';
+        const simDataApiBase = '/api/simulacion-data';
+        let currentModalDownloadAction = null;
+        let currentModalXmlRaw = '';
+        let currentModalXmlMeta = null;
+
+        // ─────────────────────────────────────────────
+        // Tab System
+        // ─────────────────────────────────────────────
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btn.classList.add('active');
+
+            if (tabId === 'tab-live')     loadLiveDocuments();
+            if (tabId === 'tab-rfce-sim') loadRfceSimulados();
+            if (tabId === 'tab-history')  loadHistory();
+        }
+
+        // ─────────────────────────────────────────────
+        // Dashboard Logic
+        // ─────────────────────────────────────────────
+        async function loadOverview() {
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            try {
+                const response = await fetch(`${simApiBase}/overview`);
+                const data = await response.json();
+                renderDashboard(data);
+            } catch (err) {
+                console.error(err);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function renderDashboard(data) {
+            const summary = data.summary;
+            document.getElementById('summaryPercentage').textContent = `${summary.percentage.toFixed(0)}%`;
+            document.getElementById('summaryCompleted').textContent = summary.completed;
+            document.getElementById('summaryTarget').textContent = summary.target;
+            document.getElementById('summaryBar').style.width = `${summary.percentage}%`;
+
+            const time = new Date(data.generatedAtUtc).toLocaleTimeString();
+            document.getElementById('lastUpdated').textContent = `Sincronizado a las ${time}`;
+
+            const container = document.getElementById('metricsContainer');
+            container.innerHTML = data.items.map(item => `
+                <div class="metric-card">
+                    <div class="metric-header">
+                        <div>
+                            <div class="text-xs text-muted uppercase font-bold tracking-wider">${item.channel}</div>
+                            <div class="font-bold text-lg">${item.title}</div>
+                        </div>
+                        <span class="status-badge ${item.approved >= item.target ? 'status-success' : 'status-warning'}">
+                            ${item.approved >= item.target ? 'Completado' : 'Pendiente'}
+                        </span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${item.progress}%"></div>
+                    </div>
+                    <div class="metric-stats">
+                        <div class="metric-stat">
+                            <span class="metric-stat-label">Meta</span>
+                            <span class="metric-stat-value">${item.target}</span>
+                        </div>
+                        <div class="metric-stat">
+                            <span class="metric-stat-label">Aprob</span>
+                            <span class="metric-stat-value text-success">${item.approved}</span>
+                        </div>
+                        <div class="metric-stat">
+                            <span class="metric-stat-label">Gen</span>
+                            <span class="metric-stat-value">${item.generated}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ─────────────────────────────────────────────
+        // Simulación Viva — ECF
+        // ─────────────────────────────────────────────
+        let busyDepth = 0;
+
+        function beginBusy(message, title = 'Procesando accion') {
+            busyDepth += 1;
+            const overlay = document.getElementById('busyOverlay');
+            const msg = document.getElementById('busyMessage');
+            const titleNode = overlay?.querySelector('.busy-title');
+            if (titleNode) titleNode.textContent = title;
+            if (msg) msg.textContent = message || 'Espere un momento...';
+            if (overlay) overlay.classList.add('active');
+            document.body.classList.add('is-busy');
+        }
+
+        function updateBusy(message, title = null) {
+            const overlay = document.getElementById('busyOverlay');
+            const msg = document.getElementById('busyMessage');
+            const titleNode = overlay?.querySelector('.busy-title');
+            if (title && titleNode) titleNode.textContent = title;
+            if (msg && message) msg.textContent = message;
+        }
+
+        function endBusy() {
+            busyDepth = Math.max(0, busyDepth - 1);
+            if (busyDepth > 0) return;
+            const overlay = document.getElementById('busyOverlay');
+            if (overlay) overlay.classList.remove('active');
+            document.body.classList.remove('is-busy');
+        }
+
+        async function loadLiveDocuments(useBusy = false) {
+            if (useBusy) beginBusy('Actualizando la lista de simulacion viva...', 'Actualizando');
+            try {
+                const res = await fetch(`${apiBase}/documents`);
+                const docs = await res.json();
+
+                function isSimulatedNcf(ncf) {
+                    if (!ncf) return false;
+                    const numPart = parseInt(ncf.slice(-11), 10);
+                    return numPart >= 100;
+                }
+
+                const mappedDocs = docs
+                    .filter(d => isSimulatedNcf(d.ncf))
+                    .map(d => ({
+                        id: d.id,
+                        ncf: d.ncf,
+                        tipoEcf: d.tipoEcf,
+                        status: d.status,
+                        montoTotal: d.montoTotal,
+                        mensajeDGII: d.mensajeDGII
+                    }));
+
+                mappedDocs.sort(sortByGroup);
+                renderLiveTable(mappedDocs);
+            } catch (err) {
+                console.error(err);
+                showNotice('Error al cargar documentos ECF', 'error');
+            } finally {
+                if (useBusy) endBusy();
+            }
+        }
+
+        // Nombres completos de tipo e-CF
+        const tipoNombres = {
+            '31': 'Factura de Crédito Fiscal Electrónica',
+            '32': 'Factura de Consumo Electrónica',
+            '33': 'Nota de Débito Electrónica',
+            '34': 'Nota de Crédito Electrónica',
+            '41': 'Compras Electrónico',
+            '43': 'Gastos Menores Electrónico',
+            '44': 'Regímenes Especiales Electrónico',
+            '45': 'Gubernamental Electrónico',
+            '46': 'Comprobante de Exportaciones Electrónico',
+            '47': 'Comprobante para Pagos al Exterior Electrónico'
+        };
+
+        // Grupos según especificación DGII de certificación
+        // Primero: 31, 32(≥250k), 41, 43, 44, 45, 46, 47
+        // Segundo: 33, 34
+        // Tercero: 32 (<250k)
+        function getGroupPriority(doc) {
+            const tipo = String(doc.tipoEcf || '').trim();
+            const monto = parseFloat(doc.montoTotal) || 0;
+            if (tipo === '31') return { g: 1, o: 1 };
+            if (tipo === '32' && monto >= 250000) return { g: 1, o: 2 };
+            if (tipo === '41') return { g: 1, o: 3 };
+            if (tipo === '43') return { g: 1, o: 4 };
+            if (tipo === '44') return { g: 1, o: 5 };
+            if (tipo === '45') return { g: 1, o: 6 };
+            if (tipo === '46') return { g: 1, o: 7 };
+            if (tipo === '47') return { g: 1, o: 8 };
+            if (tipo === '33') return { g: 2, o: 1 };
+            if (tipo === '34') return { g: 2, o: 2 };
+            if (tipo === '32' && monto < 250000) return { g: 3, o: 1 };
+            return { g: 9, o: 99 };
+        }
+
+        function sortByGroup(a, b) {
+            const pa = getGroupPriority(a);
+            const pb = getGroupPriority(b);
+            if (pa.g !== pb.g) return pa.g - pb.g;
+            if (pa.o !== pb.o) return pa.o - pb.o;
+            return (a.ncf || '').localeCompare(b.ncf || '');
+        }
+
+        const groupLabels = {
+            1: 'PRIMERO — Facturas y Comprobantes Generales',
+            2: 'SEGUNDO — Notas de Débito / Crédito',
+            3: 'TERCERO — Facturas de Consumo Menor a RD$ 250,000'
+        };
+
+        function renderLiveTable(docs) {
+            const list  = document.getElementById('liveDocList');
+            const empty = document.getElementById('liveEmptyState');
+            list.innerHTML = '';
+
+            if (docs.length === 0) { empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+
+            document.getElementById('ecfSelectAll').checked = false;
+
+            let currentGroup = null;
+            const totalCols = 8; // checkbox + ID + e-CF + NCF + Estado + Monto + DGII + Acciones
+
+            docs.forEach((doc, index) => {
+                const priority = getGroupPriority(doc);
+                const isLow   = (parseFloat(doc.montoTotal) || 0) < 250;
+                const tipo    = String(doc.tipoEcf || '').trim();
+                const nombre  = tipoNombres[tipo] || `Tipo ${tipo}`;
+
+                // Fila separadora de grupo
+                if (priority.g !== currentGroup) {
+                    currentGroup = priority.g;
+                    const label = groupLabels[currentGroup] || `Grupo ${currentGroup}`;
+                    const sep = document.createElement('tr');
+                    sep.style.cssText = 'background:rgba(99,102,241,0.09);pointer-events:none;';
+                    sep.innerHTML = `
+                        <td colspan="${totalCols}" style="
+                            padding: 7px 16px 6px;
+                            font-size: 0.72rem;
+                            font-weight: 800;
+                            letter-spacing: 0.08em;
+                            text-transform: uppercase;
+                            color: #a5b4fc;
+                            border-top: 1px solid rgba(99,102,241,0.25);
+                            border-bottom: 1px solid rgba(99,102,241,0.15);
+                        ">&#9656; ${label}</td>
+                    `;
+                    list.appendChild(sep);
+                }
+
+                const tr = document.createElement('tr');
+                if (isLow) tr.classList.add('low-amount-row');
+                tr.innerHTML = `
+                    <td class="col-check">
+                        <input type="checkbox" class="ecf-chk" data-id="${doc.id}" onchange="updateEcfSelectionUI()">
+                    </td>
+                    <td>${index + 1}</td>
+                    <td><b>${tipo}</b><br><span style="font-size:0.68rem;color:#94a3b8;white-space:nowrap;">${nombre}</span></td>
+                    <td><code>${doc.ncf}</code>${isLow ? ' <span class="badge-low-amount" title="Monto menor a 250">⚠ &lt;250</span>' : ''}</td>
+                    <td><span class="status-badge status-${(doc.status || 'Local').replace(/\s/g, '-')}">${doc.status || 'Local'}</span></td>
+                    <td style="${isLow ? 'color:#f87171;font-weight:700;' : ''}">${(parseFloat(doc.montoTotal) || 0).toLocaleString('es-DO', {minimumFractionDigits:2})}</td>
+                    <td class="text-sm text-muted">${doc.mensajeDGII || '-'}</td>
+                    <td>
+                        <div class="flex gap-2">
+                            <button class="btn btn-primary btn-small" onclick="simulateSend(${doc.id}, false)">
+                                Simular Envío
+                            </button>
+                            <button class="btn btn-outline btn-small" onclick="viewXml(${doc.id}, false)">
+                                XML
+                            </button>
+                            <button class="btn btn-outline btn-small" onclick="printXmlRepresentation(${doc.id}, false)">
+                                Impresion
+                            </button>
+                        </div>
+                    </td>
+                `;
+                list.appendChild(tr);
+            });
+            updateEcfSelectionUI();
+        }
+
+        function toggleSelectAllEcf(master) {
+            document.querySelectorAll('.ecf-chk').forEach(chk => {
+                chk.checked = master.checked;
+            });
+            updateEcfSelectionUI();
+        }
+
+        function updateEcfSelectionUI() {
+            const checked = document.querySelectorAll('.ecf-chk:checked');
+            const total   = document.querySelectorAll('.ecf-chk');
+            const count   = checked.length;
+            document.getElementById('ecfSelectedCount').textContent = `${count} seleccionado${count !== 1 ? 's' : ''}`;
+            document.getElementById('btnEnviarEcf').disabled = count === 0;
+            const master = document.getElementById('ecfSelectAll');
+            if (total.length > 0) {
+                master.indeterminate = count > 0 && count < total.length;
+                master.checked = count === total.length;
+            }
+        }
+
+        async function enviarEcfSeleccionados() {
+            const checked = [...document.querySelectorAll('.ecf-chk:checked')];
+            if (checked.length === 0) return;
+            const ids = checked.map(c => c.dataset.id);
+            let ok = 0, fail = 0;
+            const btn = document.getElementById('btnEnviarEcf');
+            btn.disabled = true;
+            btn.textContent = `Enviando ${ids.length}\u2026`;
+            beginBusy(`Enviando ${ids.length} comprobante(s) ECF seleccionados...`, 'Enviando ECF');
+            try {
+                for (const id of ids) {
+                    try {
+                        const res = await fetch(`${apiBase}/send-local/${id}`, { method: 'POST' });
+                        if (res.ok) ok++; else fail++;
+                    } catch { fail++; }
+                }
+            } finally {
+                btn.textContent = '\u2191 Enviar Seleccionados';
+                btn.disabled = false;
+            }
+            try {
+                showNotice(`Enviados: ${ok} exitosos, ${fail} fallidos.`, ok > 0 ? 'success' : 'error');
+                await loadLiveDocuments();
+                loadOverview();
+            } finally {
+                endBusy();
+            }
+        }
+
+        async function simulateSend(id, isRfce) {
+            beginBusy(`Enviando ${isRfce ? 'RFCE' : 'ECF'} seleccionado a DGII...`, 'Enviando comprobante');
+            try {
+                const url = isRfce
+                    ? `${apiBase}/send-rfce-generated/${id}`
+                    : `${apiBase}/send-local/${id}`;
+                const response = await fetch(url, { method: 'POST' });
+                const res = await response.json();
+                if (response.ok) {
+                    showNotice(`Simulación Exitosa: TrackID ${res.trackId || 'OK'}`, 'success');
+                } else {
+                    showNotice(`Error: ${res.error || 'Fallo desconocido'}`, 'error');
+                }
+                await loadLiveDocuments();
+                loadOverview();
+            } catch (err) {
+                showNotice('Error de conexión en simulación', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        async function abrirExcel() {
+            beginBusy('Abriendo el archivo Excel vinculado a la simulacion...', 'Abriendo Excel');
+            try {
+                const response = await fetch(`${simDataApiBase}/open-excel`, { method: 'POST' });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const disposition = response.headers.get('content-disposition') || '';
+                    const match = disposition.match(/filename=\"?([^\";]+)\"?/i);
+                    const fileName = match ? match[1] : 'simulacion.xlsx';
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showNotice('Archivo Excel preparado correctamente.', 'success');
+                } else {
+                    const res = await response.json().catch(() => ({}));
+                    showNotice(`Error: ${res.error || 'No se pudo abrir el archivo'}`, 'error');
+                }
+            } catch (err) {
+                showNotice('Error de conexión al abrir Excel', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        async function limpiarSimulaciones() {
+            if (!confirm('¿Estás seguro de que deseas limpiar todas las simulaciones? Esto borrará los archivos generados y los registros en la base de datos.')) return;
+            beginBusy('Limpiando XMLs simulados y registros de la base de datos...', 'Limpiando simulacion');
+            try {
+                const response = await fetch(`${simDataApiBase}/clear-simulations`, { method: 'POST' });
+                const res = await response.json();
+                if (response.ok) {
+                    showNotice('Limpieza completada correctamente', 'success');
+                    await loadLiveDocuments();
+                    if (typeof loadRfceSimulados === 'function') await loadRfceSimulados();
+                } else {
+                    showNotice(`Error: ${res.error || 'Fallo al limpiar'}`, 'error');
+                }
+            } catch (err) {
+                showNotice('Error de conexión al limpiar simulaciones', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        async function aumentarENCFExcel() {
+            const input = document.getElementById('inputIncrementoENCF');
+            const parsed = parseInt(input?.value, 10);
+            const incVal = Number.isFinite(parsed) && parsed > 0 ? parsed : 13;
+            if (input) input.value = incVal;
+            if (!confirm(`¿Deseas aumentar el ENCF en el archivo Excel por ${incVal}?`)) return;
+            beginBusy(`Aplicando incremento de ${incVal} al Excel de simulacion...`, 'Actualizando Excel');
+            try {
+                const response = await fetch(`${simDataApiBase}/increase-excel-encf?increase=${incVal}`, { method: 'POST' });
+                const res = await response.json();
+                if (response.ok) {
+                    showNotice(res.message || `ENCF aumentado correctamente en +${incVal} en el Excel`, 'success');
+                    showNotice('Regenerando simulacion para reflejar los nuevos ENCF...', 'info');
+                    updateBusy('Paso 1 de 3: creando XMLs base desde el Excel actualizado...');
+                    let res1 = await fetch('/api/simulacion-data/regenerate', { method: 'POST' });
+                    if(!res1.ok) throw new Error('Error en regeneracion de XMLs base');
+                    showNotice('Firmando y separando RFCEs (Paso 2/3)...', 'info');
+                    updateBusy('Paso 2 de 3: firmando XMLs y separando RFCE...');
+                    let res2 = await fetch('/api/simulacion-data/sign-and-generate-rfce', { method: 'POST' });
+                    if(!res2.ok) throw new Error('Error al firmar y separar comprobantes');
+                    showNotice('Cargando comprobantes a BD (Paso 3/3)...', 'info');
+                    updateBusy('Paso 3 de 3: cargando comprobantes a la base de datos...');
+                    let res3 = await fetch('/api/simulacion-data/load-to-database', { method: 'POST' });
+                    if(!res3.ok) throw new Error('Error al cargar en Base de Datos');
+                    await loadLiveDocuments();
+                    await loadRfceSimulados();
+                    await loadHistory();
+                } else {
+                    showNotice(`Error: ${res.detail || res.error || 'Fallo al aumentar ENCF'}`, 'error');
+                }
+            } catch (err) {
+                showNotice('Error de conexión al aumentar ENCF', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // RFCE Simulados
+        // ─────────────────────────────────────────────
+        let rfceData = [];
+
+        async function loadRfceSimulados(useBusy = false) {
+            if (useBusy) beginBusy('Actualizando la lista de RFCE simulados...', 'Actualizando');
+            try {
+                const res = await fetch('/api/simulacion-data/rfce-simulated-documents');
+                rfceData = await res.json();
+
+                // Actualizar pill del tab
+                document.getElementById('rfceCountPill').textContent = rfceData.length;
+
+                renderRfceTable(rfceData);
+                updateRfceSelectionUI();
+            } catch (err) {
+                console.error(err);
+                showNotice('Error al cargar RFCE simulados', 'error');
+            } finally {
+                if (useBusy) endBusy();
+            }
+        }
+
+        function renderRfceTable(items) {
+            const list  = document.getElementById('rfceSimList');
+            const empty = document.getElementById('rfceSimEmptyState');
+            list.innerHTML = '';
+
+            if (items.length === 0) { empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+
+            // Desmarcar "Seleccionar todos"
+            document.getElementById('rfceSelectAll').checked = false;
+
+            items.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.classList.add('rfce-row');
+                tr.dataset.encf = r.eNcf;
+                tr.innerHTML = `
+                    <td class="col-check">
+                        <input type="checkbox" class="rfce-chk" data-encf="${r.eNcf}" onchange="updateRfceSelectionUI()">
+                    </td>
+                    <td>${r.sequence}</td>
+                    <td><code>${r.eNcf || '-'}</code></td>
+                    <td><span class="badge-rfce">RFCE ${r.tipoEcf || '32'}</span></td>
+                    <td>${(r.montoTotal || 0).toLocaleString()}</td>
+                    <td><span class="status-badge ${r.status ? 'status-warning' : 'status-info'}">${r.status || 'Generado'}</span></td>
+                    <td class="text-sm text-muted">${r.message || '-'}</td>
+                    <td>
+                        <div class="flex gap-2">
+                            <button class="btn btn-rfce-send btn-small" onclick="enviarRfceUnico('${r.eNcf}')">
+                                ⬡ Enviar
+                            </button>
+                            <button class="btn btn-outline btn-small" onclick="viewXml('${r.eNcf}', true)">
+                                XML
+                            </button>
+                            <button class="btn btn-outline btn-small" onclick="printXmlRepresentation('${r.eNcf}', true)">
+                                Impresion
+                            </button>
+                        </div>
+                    </td>
+                `;
+                list.appendChild(tr);
+            });
+        }
+
+        function toggleSelectAllRfce(master) {
+            document.querySelectorAll('.rfce-chk').forEach(chk => {
+                chk.checked = master.checked;
+            });
+            updateRfceSelectionUI();
+        }
+
+        function updateRfceSelectionUI() {
+            const checked = document.querySelectorAll('.rfce-chk:checked');
+            const total   = document.querySelectorAll('.rfce-chk');
+            const count   = checked.length;
+
+            document.getElementById('rfceSelectedCount').textContent = `${count} seleccionado${count !== 1 ? 's' : ''}`;
+            document.getElementById('btnEnviarRfce').disabled = count === 0;
+            document.getElementById('btnVerXmlRfce').disabled = count !== 1;
+
+            // Sync "seleccionar todos"
+            const masterCheck = document.getElementById('rfceSelectAll');
+            if (total.length > 0) {
+                masterCheck.indeterminate = count > 0 && count < total.length;
+                masterCheck.checked = count === total.length;
+            }
+        }
+
+        async function enviarRfceSeleccionados() {
+            const checked = [...document.querySelectorAll('.rfce-chk:checked')];
+            if (checked.length === 0) return;
+
+            const encfs = checked.map(c => c.dataset.encf);
+            let ok = 0, fail = 0;
+
+            document.getElementById('btnEnviarRfce').disabled = true;
+            document.getElementById('btnEnviarRfce').textContent = `Enviando ${encfs.length}…`;
+            beginBusy(`Enviando ${encfs.length} RFCE seleccionado(s)...`, 'Enviando RFCE');
+
+            try {
+                for (const encf of encfs) {
+                    try {
+                        const res = await fetch(`${simDataApiBase}/send-rfce-simulated/${encf}`, { method: 'POST' });
+                        if (res.ok) ok++; else fail++;
+                    } catch { fail++; }
+                }
+            } finally {
+                document.getElementById('btnEnviarRfce').textContent = '⬡ Enviar Seleccionados';
+                document.getElementById('btnEnviarRfce').disabled = false;
+            }
+            try {
+                showNotice(`Enviados: ${ok} exitosos, ${fail} fallidos.`, ok > 0 ? 'success' : 'error');
+                await loadRfceSimulados();
+                loadOverview();
+            } finally {
+                endBusy();
+            }
+        }
+
+        async function enviarRfceUnico(encf) {
+            beginBusy(`Enviando RFCE ${encf}...`, 'Enviando RFCE');
+            try {
+                const res = await fetch(`${simDataApiBase}/send-rfce-simulated/${encf}`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    showNotice(`RFCE ${encf} enviado correctamente. TrackID: ${data.trackId || 'OK'}`, 'success');
+                } else {
+                    showNotice(`Error enviando ${encf}: ${data.error || 'Fallo'}`, 'error');
+                }
+                await loadRfceSimulados();
+                loadOverview();
+            } catch (err) {
+                showNotice('Error de conexión', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        function viewSelectedRfceXml() {
+            const checked = document.querySelector('.rfce-chk:checked');
+            if (checked) viewXml(checked.dataset.encf, true);
+        }
+
+        // ─────────────────────────────────────────────
+        // XML Modal Helpers
+        // ─────────────────────────────────────────────
+        async function viewXml(idOrEncf, isRfce = false) {
+            beginBusy(`Cargando XML ${idOrEncf}...`, 'Abriendo XML');
+            try {
+                const url = isRfce
+                    ? `${simDataApiBase}/rfce-simulated-xml/${idOrEncf}`
+                    : `${apiBase}/xml/${idOrEncf}`;
+
+                const response = await fetch(url);
+                const xml = await response.text();
+                if (!response.ok) throw new Error('Not found');
+
+                const viewer = document.getElementById('xmlContentViewer');
+                viewer.textContent = formatXml(xml);
+                hljs.highlightElement(viewer);
+                document.getElementById('modalTitle').innerText = `${isRfce ? 'RFCE' : 'XML'} — ${idOrEncf}`;
+
+                currentModalXmlRaw = xml;
+                currentModalXmlMeta = { idOrEncf, isRfce };
+
+                currentModalDownloadAction = () => {
+                    window.location.href = isRfce
+                        ? `${simDataApiBase}/rfce-simulated-download/${idOrEncf}`
+                        : `${apiBase}/xml-download/${idOrEncf}`;
+                };
+
+                document.getElementById('xmlModal').style.display = 'block';
+            } catch (err) {
+                showNotice('Error al cargar XML', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        function formatXml(xml) {
+            let PADDING = '    ';
+            let reg = /(>)(<)(\/*)/g;
+            let pad = 0;
+            xml = xml.replace(reg, '$1\r\n$2$3');
+            let formatted = '';
+            xml.split('\r\n').forEach(line => {
+                let indent = 0;
+                if (line.match(/.+<\/\w[^>]*>$/)) indent = 0;
+                else if (line.match(/^<\/\w/)) { if (pad !== 0) pad -= 1; }
+                else if (line.match(/^<\w[^>]*[^\/]>.*$/)) indent = 1;
+                formatted += PADDING.repeat(pad) + line + '\r\n';
+                pad += indent;
+            });
+            return formatted.trim();
+        }
+
+        // ─────────────────────────────────────────────
+        // Log / History
+        // ─────────────────────────────────────────────
+        async function printXmlRepresentation(idOrEncf, isRfce = false) {
+            beginBusy(`Preparando formato impreso ${idOrEncf}...`, 'Generando impresion');
+            try {
+                const url = isRfce
+                    ? `${simDataApiBase}/rfce-simulated-xml/${idOrEncf}`
+                    : `${apiBase}/xml/${idOrEncf}`;
+
+                const response = await fetch(url);
+                const xml = await response.text();
+                if (!response.ok) throw new Error('Not found');
+
+                currentModalXmlRaw = xml;
+                currentModalXmlMeta = { idOrEncf, isRfce };
+                openPrintRepresentationWindow(xml, idOrEncf, isRfce);
+            } catch (err) {
+                showNotice('Error al preparar la representacion impresa', 'error');
+            } finally {
+                endBusy();
+            }
+        }
+
+        function printCurrentXmlRepresentation() {
+            if (!currentModalXmlRaw || !currentModalXmlMeta) {
+                showNotice('Primero abre un XML para imprimirlo', 'info');
+                return;
+            }
+
+            openPrintRepresentationWindow(
+                currentModalXmlRaw,
+                currentModalXmlMeta.idOrEncf,
+                currentModalXmlMeta.isRfce
+            );
+        }
+
+        function openPrintRepresentationWindow(xml, idOrEncf, isRfce) {
+            try {
+                const model = buildPrintableRepresentationModel(xml, idOrEncf, isRfce);
+                const printableHtml = buildPrintableHtml(model);
+                const printWindow = window.open('', '_blank', 'width=1100,height=900');
+
+                if (!printWindow) {
+                    showNotice('El navegador bloqueo la ventana de impresion', 'error');
+                    return;
+                }
+
+                printWindow.document.open();
+                printWindow.document.write(printableHtml);
+                printWindow.document.close();
+            } catch (err) {
+                console.error(err);
+                showNotice(`No se pudo generar la impresion: ${err.message || 'error desconocido'}`, 'error');
+            }
+        }
+
+        function buildPrintableRepresentationModel(xml, fallbackIdOrEncf, isRfce) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(xml, 'application/xml');
+            if (doc.getElementsByTagName('parsererror').length) throw new Error('Invalid XML');
+
+            const rootName = doc.documentElement?.nodeName || (isRfce ? 'RFCE' : 'ECF');
+            const encabezado = doc.getElementsByTagName('Encabezado')[0];
+            const idDoc = encabezado?.getElementsByTagName('IdDoc')[0];
+            const emisor = encabezado?.getElementsByTagName('Emisor')[0];
+            const comprador = encabezado?.getElementsByTagName('Comprador')[0];
+            const totales = encabezado?.getElementsByTagName('Totales')[0];
+            const informacionReferencia = doc.getElementsByTagName('InformacionReferencia')[0];
+            const encf = getNodeText(idDoc, 'eNCF') || fallbackIdOrEncf || '-';
+            const tipoEcf = getNodeText(idDoc, 'TipoeCF') || (isRfce ? '32' : '');
+            const montoTotal = getNodeText(totales, 'MontoTotal') || '0';
+            const montoGravadoTotal = getNodeText(totales, 'MontoGravadoTotal') || '0';
+            const montoExento = getNodeText(totales, 'MontoExento') || '0';
+            const totalItbis = getNodeText(totales, 'TotalITBIS') || '0';
+            const montoGravadoNum = parseFloat(montoGravadoTotal) || 0;
+            const montoExentoNum = parseFloat(montoExento) || 0;
+            const totalItbisNum = parseFloat(totalItbis) || 0;
+            const formasPago = [...doc.getElementsByTagName('FormaDePago')].map(forma => ({
+                formaPago: getNodeText(forma, 'FormaPago'),
+                montoPago: getNodeText(forma, 'MontoPago')
+            }));
+            const items = [...doc.getElementsByTagName('Item')].map(item => {
+                const monto = getNodeText(item, 'MontoItem');
+                const itemItbis = getNodeText(item, 'MontoITBIS');
+                const montoNum = parseFloat(monto) || 0;
+                const proportionalItbis = montoGravadoNum > 0 ? (montoNum / montoGravadoNum) * totalItbisNum : 0;
+                const retencion = item.getElementsByTagName('Retencion')[0];
+
+                return {
+                    numeroLinea: getNodeText(item, 'NumeroLinea'),
+                    descripcion: getNodeText(item, 'NombreItem'),
+                    cantidad: getNodeText(item, 'CantidadItem'),
+                    unidad: getNodeText(item, 'UnidadMedida'),
+                    precio: getNodeText(item, 'PrecioUnitarioItem'),
+                    monto,
+                    itbis: itemItbis || proportionalItbis.toFixed(2),
+                    retencionItbis: getNodeText(retencion, 'MontoITBISRetenido'),
+                    retencionIsr: getNodeText(retencion, 'MontoISRRetenido')
+                };
+            });
+            const montoItems = items.reduce((sum, item) => sum + (parseFloat(item.monto) || 0), 0);
+            const montoSubtotalImpresion = montoGravadoNum > 0
+                ? montoGravadoTotal
+                : (montoExentoNum > 0 ? montoExento : montoItems.toFixed(2));
+            const signatureValue = getNodeTextNs(doc, 'SignatureValue');
+            const codigoSeguridadXml = getNodeText(encabezado, 'CodigoSeguridadeCF') || getNodeText(doc.documentElement, 'CodigoSeguridadeCF');
+            const rfceDoc = rootName === 'RFCE' || isRfce;
+            const montoTotalNum = parseFloat(montoTotal) || 0;
+            const isConsumoMenor250 = tipoEcf === '32' && !rfceDoc && montoTotalNum <= 250000;
+            const codigoSeguridad = isConsumoMenor250
+                ? ((signatureValue || '').replace(/\s+/g, '').slice(0, 6) || 'N/D')
+                : (codigoSeguridadXml || (signatureValue || '').replace(/\s+/g, '').slice(0, 6) || 'N/D');
+            const transporte = doc.getElementsByTagName('Transporte')[0];
+            const compradorRnc = getNodeText(comprador, 'RNCComprador');
+            const compradorExtranjero = getNodeText(comprador, 'IdentificadorExtranjero');
+            const compradorId = compradorRnc || compradorExtranjero;
+            const buyerIdLabel = compradorRnc ? 'RNC/Cedula' : (compradorExtranjero ? 'Identificador' : 'RNC/Cedula');
+            const fechaEmision = getNodeText(emisor, 'FechaEmision');
+            const fechaFirma = getNodeText(doc.documentElement, 'FechaHoraFirma');
+            const extraInfo = [
+                { label: 'Fecha limite pago', value: getNodeText(idDoc, 'FechaLimitePago') },
+                { label: 'Termino pago', value: getNodeText(idDoc, 'TerminoPago') },
+                { label: 'Cuenta pago', value: getNodeText(idDoc, 'NumeroCuentaPago') },
+                { label: 'Banco pago', value: getNodeText(idDoc, 'BancoPago') },
+                { label: 'Conductor', value: getNodeText(transporte, 'Conductor') },
+                { label: 'Documento transporte', value: getNodeText(transporte, 'DocumentoTransporte') },
+                { label: 'Ficha', value: getNodeText(transporte, 'Ficha') },
+                { label: 'Placa', value: getNodeText(transporte, 'Placa') },
+                { label: 'Ruta transporte', value: getNodeText(transporte, 'RutaTransporte') },
+                { label: 'Zona transporte', value: getNodeText(transporte, 'ZonaTransporte') },
+                { label: 'Numero albaran', value: getNodeText(transporte, 'NumeroAlbaran') }
+            ].filter(field => field.value);
+            const itemRetencionSummary = items.some(item => item.retencionItbis || item.retencionIsr);
+
+            return {
+                isRfce: rfceDoc,
+                pageFormat: 'a4',
+                printTemplate: 'default',
+                logoUrl: `${window.location.origin}/logo-wpt.png`,
+                tipoCodigo: tipoEcf,
+                tipoNombre: getPrintableTipoNombre(tipoEcf, rfceDoc),
+                encf,
+                fechaEmision,
+                fechaFirma,
+                fechaVencimiento: getNodeText(idDoc, 'FechaVencimientoSecuencia'),
+                tipoPago: getTipoPagoNombre(getNodeText(idDoc, 'TipoPago')),
+                tipoIngresos: getNodeText(idDoc, 'TipoIngresos'),
+                emisor: {
+                    razonSocial: getNodeText(emisor, 'RazonSocialEmisor'),
+                    nombreComercial: getNodeText(emisor, 'NombreComercial'),
+                    rnc: getNodeText(emisor, 'RNCEmisor'),
+                    direccion: getNodeText(emisor, 'DireccionEmisor'),
+                    telefono: getNodeText(emisor, 'TelefonoEmisor'),
+                    correo: getNodeText(emisor, 'CorreoEmisor'),
+                    webSite: getNodeText(emisor, 'WebSite')
+                },
+                comprador: {
+                    razonSocial: getNodeText(comprador, 'RazonSocialComprador'),
+                    rnc: compradorId,
+                    idLabel: buyerIdLabel,
+                    direccion: getNodeText(comprador, 'DireccionComprador'),
+                    correo: getNodeText(comprador, 'CorreoComprador')
+                },
+                items,
+                formasPago,
+                extraInfo,
+                itemRetencionSummary,
+                totales: {
+                    montoGravadoTotal,
+                    montoExento,
+                    montoSubtotalImpresion,
+                    totalItbis,
+                    totalIsc: getNodeText(totales, 'TotalISC'),
+                    totalItbisRetenido: getNodeText(totales, 'TotalITBISRetenido'),
+                    totalIsrRetencion: getNodeText(totales, 'TotalISRRetencion'),
+                    valorPagar: getNodeText(totales, 'ValorPagar'),
+                    montoTotal
+                },
+                referencia: {
+                    ncfModificado: getNodeText(informacionReferencia, 'NCFModificado') || getNodeText(doc.documentElement, 'NCFModificado'),
+                    fechaNcfModificado: getNodeText(informacionReferencia, 'FechaNCFModificado') || getNodeText(doc.documentElement, 'FechaNCFModificado'),
+                    codigoModificacion: getNodeText(informacionReferencia, 'CodigoModificacion') || getNodeText(doc.documentElement, 'CodigoModificacion'),
+                    razonModificacion: getNodeText(informacionReferencia, 'RazonModificacion') || getNodeText(doc.documentElement, 'RazonModificacion')
+                },
+                codigoSeguridad,
+                qrUrl: buildDgiiQrUrl({
+                    tipoEcf,
+                    isRfce: rfceDoc,
+                    rncEmisor: getNodeText(emisor, 'RNCEmisor'),
+                    rncComprador: compradorId,
+                    encf,
+                    fechaEmision,
+                    montoTotal,
+                    montoTotalNum,
+                    fechaFirma,
+                    codigoSeguridad
+                })
+            };
+        }
+
+        function buildPrintableHtml(model) {
+            const rows = model.items.length
+                ? model.items.map(item => `
+                    <tr>
+                        <td>${escapeHtml(item.numeroLinea || '-')}</td>
+                        <td>${escapeHtml(item.descripcion || '-')}</td>
+                        <td class="num">${formatDisplayNumber(item.cantidad)}</td>
+                        <td>${escapeHtml(item.unidad || '-')}</td>
+                        <td class="num">${formatMoney(item.precio)}</td>
+                        <td class="num">${formatMoney(item.monto)}</td>
+                    </tr>
+                `).join('')
+                : `
+                    <tr>
+                        <td>1</td>
+                        <td>${model.isRfce ? 'Resumen Factura de Consumo Electronica' : 'Sin detalle disponible'}</td>
+                        <td class="num">1.00</td>
+                        <td>UNI</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                    </tr>
+                `;
+
+            const e31Rows = model.items.length
+                ? model.items.map(item => `
+                    <tr>
+                        <td>${escapeHtml(item.numeroLinea || '-')}</td>
+                        <td>${escapeHtml(item.descripcion || '-')}</td>
+                        <td class="num">${formatDisplayNumber(item.cantidad)}</td>
+                        <td>${escapeHtml(item.unidad || '-')}</td>
+                        <td class="num">${formatMoney(item.precio)}</td>
+                        <td class="num">${formatMoney(item.monto)}</td>
+                    </tr>
+                `).join('')
+                : `
+                    <tr>
+                        <td>1</td>
+                        <td>${model.isRfce ? 'Resumen Factura de Consumo Electronica' : 'Sin detalle disponible'}</td>
+                        <td class="num">1.00</td>
+                        <td>UNI</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                    </tr>
+                `;
+            const e33Rows = model.items.length
+                ? model.items.map(item => `
+                    <tr>
+                        <td class="num">${formatDisplayNumber(item.cantidad)}</td>
+                        <td>${escapeHtml(item.descripcion || '-')}</td>
+                        <td>${escapeHtml(item.unidad || '-')}</td>
+                        <td class="num">${formatMoney(item.precio)}</td>
+                        <td class="num">${formatMoney(item.itbis)}</td>
+                        <td class="num">${formatMoney(item.monto)}</td>
+                    </tr>
+                `).join('')
+                : `
+                    <tr>
+                        <td class="num">1.00</td>
+                        <td>Sin detalle disponible</td>
+                        <td>UNI</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                        <td class="num">${formatMoney(model.totales.totalItbis)}</td>
+                        <td class="num">${formatMoney(model.totales.montoTotal)}</td>
+                    </tr>
+                `;
+
+            const pageFormatOptions = [
+                { value: 'a4', label: 'A4' },
+                { value: 'letter', label: 'Carta' },
+                { value: 'pos80', label: 'POS 80mm' },
+                { value: 'pos58', label: 'POS 58mm' }
+            ];
+            const templateOptions = [
+                { value: 'default', label: 'Plantilla unica' }
+            ];
+
+            const optionsHtml = pageFormatOptions.map(option => `
+                <option value="${option.value}" ${option.value === (model.pageFormat || 'a4') ? 'selected' : ''}>${option.label}</option>
+            `).join('');
+            const templateOptionsHtml = templateOptions.map(option => `
+                <option value="${option.value}" ${option.value === (model.printTemplate || 'default') ? 'selected' : ''}>${option.label}</option>
+            `).join('');
+
+            const defaultTemplateHtml = `
+                <div class="page lugo-page">
+                    <div class="lugo-header">
+                        <div class="lugo-company">
+                            <img class="lugo-logo" src="${escapeHtml(model.logoUrl || `${window.location.origin}/logo-wpt.png`)}" alt="Logo WPT" onerror="this.style.display='none'">
+                            <h1>WPTSOFTWARES S. R. L.</h1>
+                            <div class="lugo-rnc">RNC: 130252181</div>
+                            <div class="lugo-contact break-anywhere">Calle Dionisio Troncoso No. 122, Edif. Mapafan Y Asociados. Higuey, Prov. La Altagracia.</div>
+                            <div class="lugo-contact">Tel: 809-818-9023 | 809-756-3456</div>
+                            <div class="lugo-contact break-anywhere">Email: info@wptsoftwares.net</div>
+                        </div>
+                        <div class="lugo-docbox">
+                            <div class="lugo-docname">${escapeHtml((model.isRfce ? 'RESUMEN DE FACTURA DE CONSUMO ELECTRONICA' : model.tipoNombre || 'DOCUMENTO ELECTRONICO')).toUpperCase()}</div>
+                            <div class="lugo-encf">${escapeHtml(model.encf || '-')}</div>
+                            <div class="lugo-docmeta">
+                                <div>Fecha Emision: <strong>${escapeHtml(model.fechaEmision || '-')}</strong></div>
+                                <div>Fecha Vencimiento: <strong>${escapeHtml(model.fechaVencimiento || '-')}</strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lugo-divider"></div>
+
+                    <div class="lugo-party-row">
+                        <div class="lugo-party">
+                            <div class="lugo-label">COMPRADOR</div>
+                            <div class="lugo-buyer-name">${escapeHtml(model.comprador.razonSocial || 'CONSUMIDOR FINAL')}</div>
+                            <div class="lugo-buyer-id">${escapeHtml(model.comprador.idLabel || 'RNC/CID')}: ${escapeHtml(model.comprador.rnc || '-')}</div>
+                        </div>
+                        <div class="lugo-payment">
+                            <div class="lugo-label">DETALLES DE PAGO</div>
+                            <div>Condicion: <strong>${escapeHtml(model.tipoPago || '-')}</strong></div>
+                            <div>Moneda: <strong>${escapeHtml(model.moneda || 'DOP')}</strong></div>
+                        </div>
+                    </div>
+
+                    <div class="lugo-divider"></div>
+
+                    <table class="lugo-table">
+                        <thead>
+                            <tr>
+                                <th class="qty">CANT.</th>
+                                <th class="desc">DESCRIPCION</th>
+                                <th class="price">PRECIO UNIT.</th>
+                                <th class="total">TOTAL</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${model.items.length ? model.items.map(item => `
+                                <tr>
+                                    <td class="qty">${formatDisplayNumber(item.cantidad)}</td>
+                                    <td class="desc">${escapeHtml(item.descripcion || '-')}</td>
+                                    <td class="price">${formatMoney(item.precio)}</td>
+                                    <td class="total">${formatMoney(item.monto)}</td>
+                                </tr>
+                            `).join('') : `
+                                <tr>
+                                    <td class="qty">1.00</td>
+                                    <td class="desc">${model.isRfce ? 'Resumen Factura de Consumo Electronica' : 'Sin detalle disponible'}</td>
+                                    <td class="price">${formatMoney(model.totales.montoTotal)}</td>
+                                    <td class="total">${formatMoney(model.totales.montoTotal)}</td>
+                                </tr>
+                            `}
+                        </tbody>
+                    </table>
+
+                    <div class="lugo-footer-grid">
+                        <div class="lugo-qr-block">
+                            <img alt="QR DGII" src="https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(model.qrUrl)}">
+                            <div class="lugo-qr-meta">
+                                <div><strong>Codigo Seguridad:</strong> ${escapeHtml(model.codigoSeguridad || '-')}</div>
+                                <div><strong>Fecha Firma:</strong> ${escapeHtml(model.fechaFirma || '-')}</div>
+                            </div>
+                        </div>
+                        <div class="lugo-totals">
+                            <div class="lugo-total-row"><span>MONTO EXENTO</span><strong>${formatMoney(model.totales.montoExento)}</strong></div>
+                            <div class="lugo-total-row"><span>MONTO GRAVADO</span><strong>${formatMoney(model.totales.montoGravadoTotal || model.totales.montoSubtotalImpresion)}</strong></div>
+                            <div class="lugo-total-row"><span>TOTAL ITBIS</span><strong>${formatMoney(model.totales.totalItbis)}</strong></div>
+                            <div class="lugo-total-row lugo-total-final"><span>TOTAL GENERAL</span><strong>${formatMoney(model.totales.montoTotal)}</strong></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const templatesJson = JSON.stringify({
+                default: defaultTemplateHtml
+            }).replace(/</g, '\\u003c');
+
+            return `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Representacion Impresa ${escapeHtml(model.encf)}</title>
+    <style>
+        :root{--ink:#152033;--muted:#64748b;--line:#d9dee7;--soft:#f6f8fb;--brand:#0f4c81;--brand-soft:#eef5fc;--sheet-width:210mm;--sheet-min-height:297mm;--sheet-padding:12mm;--sheet-font:12px;}
+        *{box-sizing:border-box}
+        body{margin:0;background:#edf1f6;font-family:Segoe UI,Arial,sans-serif;color:var(--ink);font-size:var(--sheet-font)}
+        body.format-a4{--sheet-width:210mm;--sheet-min-height:297mm;--sheet-padding:12mm;--sheet-font:12px}
+        body.format-letter{--sheet-width:215.9mm;--sheet-min-height:279.4mm;--sheet-padding:12mm;--sheet-font:12px}
+        body.format-pos80{--sheet-width:80mm;--sheet-min-height:auto;--sheet-padding:5mm;--sheet-font:10px}
+        body.format-pos58{--sheet-width:58mm;--sheet-min-height:auto;--sheet-padding:4mm;--sheet-font:9px}
+        .toolbar{position:sticky;top:0;padding:10px 14px;background:rgba(237,241,246,.96);display:flex;justify-content:flex-end;gap:10px;align-items:center;flex-wrap:wrap}
+        .toolbar label{font-size:12px;color:var(--muted);font-weight:700;display:inline-flex;align-items:center;gap:8px}
+        .toolbar select{border:1px solid #bfd0e5;background:#fff;color:var(--ink);padding:9px 10px;font-weight:600}
+        .toolbar button{border:0;background:var(--brand);color:#fff;padding:10px 14px;font-weight:700;cursor:pointer}
+        .page{width:var(--sheet-width);min-height:var(--sheet-min-height);margin:12mm auto;background:#fff;padding:var(--sheet-padding);box-shadow:0 10px 30px rgba(0,0,0,.10)}
+        .header{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.95fr);gap:10px;margin-bottom:12px;align-items:stretch}
+        .box{border:1px solid var(--line);padding:12px 13px;border-radius:0}
+        .brand{background:linear-gradient(180deg,#fff,#f9fbff)}
+        .brand-head{display:flex;align-items:flex-start;justify-content:flex-start;gap:12px;margin-bottom:10px}
+        .brand-logo{width:96px;max-width:32%;height:auto;object-fit:contain;flex:0 0 auto}
+        .brand-copy{min-width:0;flex:1 1 auto}
+        .brand h1{margin:0;font-size:18px;line-height:1.2;letter-spacing:.01em}
+        .brand p{margin:6px 0;font-size:11px;line-height:1.35;color:var(--ink)}
+        .brand strong{display:inline-block;min-width:76px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
+        .doc{border:1.5px solid var(--brand);background:var(--brand-soft)}
+        .doc .kind{font-size:10px;text-transform:uppercase;letter-spacing:.11em;color:var(--brand);font-weight:800}
+        .doc .encf{font-size:18px;font-weight:800;margin:10px 0 12px;line-height:1.1}
+        .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;font-size:12px}
+        .meta span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+        .meta strong{display:block;font-size:12px;line-height:1.25}
+        .chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:10px}
+        .chip{border:1px solid var(--line);background:var(--soft);padding:8px 9px;min-height:48px}
+        .chip span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
+        .chip strong{display:block;font-size:12px;line-height:1.2}
+        .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+        h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--brand)}
+        .field{margin-bottom:10px;font-size:12px;line-height:1.4}
+        .field:last-child{margin-bottom:0}
+        .field span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+        .field-value{display:block;font-size:12px;line-height:1.35}
+        .break-anywhere{overflow-wrap:anywhere;word-break:break-word}
+        table{width:100%;border-collapse:collapse;margin-bottom:12px}
+        th,td{border:1px solid var(--line);padding:7px 8px;font-size:12px;vertical-align:top}
+        th{background:#eef3f8;text-transform:uppercase;font-size:10px;letter-spacing:.06em;text-align:left}
+        .num{text-align:right;white-space:nowrap}
+        tbody tr:nth-child(even){background:#fbfcfe}
+        .summary{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(230px,.85fr);gap:10px;align-items:start}
+        .totals .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ebeff5;font-size:12px}
+        .totals .row:last-child{border-bottom:0}
+        .totals .grand{font-size:16px;font-weight:800;color:var(--brand);padding-top:12px}
+        .totals .label{color:var(--muted)}
+        .qr{display:grid;grid-template-columns:minmax(40mm,180px) minmax(0,1fr);gap:12px;align-items:start}
+        .qr img{width:40mm;height:40mm;min-width:40mm;min-height:40mm;display:block;border:1px solid var(--line);padding:1.5mm;background:#fff}
+        .qr-copy p{margin:0 0 8px;font-size:10px;color:var(--muted);line-height:1.4}
+        .qr-copy strong{color:var(--ink)}
+        .footer{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;font-size:10px;color:var(--muted)}
+        .page-e31{position:relative;overflow:hidden}
+        .e31-header{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,.95fr);gap:18px;padding-bottom:14px;border-bottom:3px solid #4b94d1}
+        .e31-brand{display:flex;align-items:flex-start;gap:14px}
+        .e31-logo{width:72px;height:auto;object-fit:contain;flex:0 0 auto}
+        .e31-brand-copy h1{margin:0 0 4px;font-size:18px;color:#0f4c81;text-transform:uppercase}
+        .e31-brand-copy p{margin:2px 0;font-size:12px;line-height:1.3}
+        .e31-doc{border:1.5px solid #4b94d1;background:#edf5fb;padding:12px 14px;text-align:left}
+        .e31-doc-label{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#0f4c81;font-weight:800;margin-bottom:8px}
+        .e31-doc-encf{font-size:18px;font-weight:900;line-height:1.1;color:#152033;margin-bottom:12px}
+        .e31-doc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+        .e31-doc-grid span,.e31-doc-vencimiento span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:3px}
+        .e31-doc-grid strong,.e31-doc-vencimiento strong{display:block;font-size:12px;line-height:1.3;color:#152033}
+        .e31-doc-vencimiento{margin-top:10px}
+        .e33-doc{border:1.5px solid #4b94d1;background:#edf5fb;padding:12px 14px;text-align:left}
+        .e33-ref-block{margin-top:10px;padding-top:10px;border-top:1px solid #c9d9ea}
+        .e33-meta-line{margin-bottom:8px}
+        .e33-meta-line:last-child{margin-bottom:0}
+        .e33-meta-line span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:2px}
+        .e33-meta-line strong{display:block;font-size:12px;font-weight:800;line-height:1.3;color:#152033}
+        .e33-reason{margin-top:10px;padding-top:8px;border-top:1px dashed #c9d9ea;font-size:12px;font-weight:700;color:#152033}
+        .e31-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+        .e31-chip{border:1px solid #d2dbe7;background:#f6f9fc;padding:9px 11px}
+        .e31-chip span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:#64748b;margin-bottom:5px;font-weight:700}
+        .e31-chip strong{display:block;font-size:12px;line-height:1.2;color:#152033;font-weight:800}
+        .e31-client{margin:16px 0;padding:14px 16px;border:1px solid #d9dee7;background:#fff}
+        .e31-client-title{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#0f4c81;font-weight:800}
+        .e31-client-field{margin-bottom:8px}
+        .e31-client-field:last-child{margin-bottom:0}
+        .e31-client-field span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:4px}
+        .e31-client-field strong{display:block;font-size:11px;line-height:1.3;color:#152033}
+        .e31-extra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+        .e31-extra-field{border:1px solid #d7dee8;background:#fff;padding:10px 12px}
+        .e31-extra-field span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin-bottom:4px}
+        .e31-extra-field strong{display:block;font-size:11px;line-height:1.3;color:#152033}
+        .e31-table{margin-bottom:14px}
+        .e31-table th{background:#e8eef5;color:#152033;border-color:#cfd7e2;text-transform:uppercase;font-size:10px;letter-spacing:.08em;padding:8px 10px}
+        .e31-table td{border-color:#d7dee8;padding:7px 10px;font-size:12px}
+        .e31-table tbody tr:nth-child(even){background:#fff}
+        .e31-footer-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(260px,.9fr);gap:18px;padding-top:14px;border-top:3px solid #4b94d1}
+        .e31-security img{width:40mm;height:40mm;min-width:40mm;min-height:40mm;display:block;border:1px solid #b8bcc6;padding:1.5mm;background:#fff;margin-bottom:8px}
+        .e31-security p{margin:3px 0;font-size:12px}
+        .e31-totals{margin-left:auto;width:min(100%,320px);border:1px solid #d7dee8;background:#fff;padding:8px 12px}
+        .e31-total-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid #e8eef5}
+        .e31-total-row:last-child{border-bottom:0}
+        .e31-total-row span{font-size:12px;color:#49637d}
+        .e31-total-row strong{font-size:12px;color:#152033}
+        .e31-total-row.grand{padding-top:14px}
+        .e31-total-row.grand span,.e31-total-row.grand strong{font-size:15px;font-weight:800;color:#0f4c81}
+        .e31-note{margin-top:32px;font-size:12px}
+        .lugo-page{width:100%;color:#222;font-family:Segoe UI,Arial,sans-serif}
+        .lugo-header{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:22px;align-items:start}
+        .lugo-logo{display:block;width:128px;max-width:100%;height:auto;margin:0 0 10px;object-fit:contain}
+        .lugo-company h1{margin:0 0 8px;font-size:24px;line-height:1.08;font-weight:900;text-transform:uppercase}
+        .lugo-trade{margin:0 0 8px;font-size:18px;font-weight:800;text-transform:uppercase}
+        .lugo-rnc{margin:0 0 8px;font-size:16px;font-weight:800}
+        .lugo-contact{margin:2px 0;font-size:13px;line-height:1.35;color:#555}
+        .lugo-docbox{border:2px solid #8db8e8}
+        .lugo-docname{background:#8db8e8;color:#143a63;padding:10px 14px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;text-align:center}
+        .lugo-encf{padding:18px 12px 10px;font-size:28px;font-weight:900;text-align:center;letter-spacing:.02em}
+        .lugo-docmeta{padding:0 14px 14px;font-size:13px;text-align:center;color:#444}
+        .lugo-divider{height:2px;background:#8db8e8;margin:18px 0}
+        .lugo-party-row{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+        .lugo-label{font-size:12px;font-weight:800;color:#666;text-transform:uppercase;margin-bottom:4px}
+        .lugo-buyer-name{font-size:18px;font-weight:800;line-height:1.2;text-transform:uppercase}
+        .lugo-buyer-id,.lugo-payment div{font-size:14px;color:#444;line-height:1.35}
+        .lugo-payment{text-align:right}
+        .lugo-table{width:100%;border-collapse:collapse;margin:0}
+        .lugo-table th{padding:10px;border:0;border-bottom:2px solid #b7d2ee;background:none;font-size:12px;font-weight:800;color:#33597e;text-transform:uppercase}
+        .lugo-table td{padding:12px 10px;border:0;border-bottom:1px solid #e6e6e6;font-size:14px;vertical-align:top}
+        .lugo-table .qty{width:12%;text-align:left}
+        .lugo-table .desc{width:50%}
+        .lugo-table .price,.lugo-table .total{width:19%;text-align:right;white-space:nowrap}
+        .lugo-table .total{font-weight:800}
+        .lugo-footer-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start;margin-top:28px}
+        .lugo-qr-block img{display:block;width:165px;height:165px;border:1px solid #ccc;padding:4px;background:#fff}
+        .lugo-qr-meta{margin-top:12px;font-size:13px;line-height:1.45;color:#444}
+        .lugo-totals{margin-left:auto;width:min(100%,360px)}
+        .lugo-total-row{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:2px solid #b7d2ee;font-size:15px}
+        .lugo-total-row span{color:#333}
+        .lugo-total-row strong{font-weight:800;color:#222}
+        .lugo-total-final{font-size:16px;font-weight:900}
+        .lugo-total-final span,.lugo-total-final strong{font-weight:900}
+        body.format-pos80 .header,
+        body.format-pos58 .header,
+        body.format-pos80 .grid,
+        body.format-pos58 .grid,
+        body.format-pos80 .summary,
+        body.format-pos58 .summary,
+        body.format-pos80 .chips,
+        body.format-pos58 .chips{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .meta,
+        body.format-pos58 .meta{
+            grid-template-columns:1fr;
+            gap:8px;
+        }
+        body.format-pos80 .doc .encf,
+        body.format-pos58 .doc .encf{
+            font-size:16px;
+            overflow-wrap:anywhere;
+        }
+        body.format-pos80 .brand strong,
+        body.format-pos58 .brand strong{
+            min-width:0;
+            display:block;
+            margin-bottom:2px;
+        }
+        body.format-pos80 .lugo-header,
+        body.format-pos58 .lugo-header,
+        body.format-pos80 .lugo-party-row,
+        body.format-pos58 .lugo-party-row,
+        body.format-pos80 .lugo-footer-grid,
+        body.format-pos58 .lugo-footer-grid{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .lugo-payment,
+        body.format-pos58 .lugo-payment{
+            text-align:left;
+        }
+        body.format-pos80 .lugo-encf,
+        body.format-pos58 .lugo-encf{
+            font-size:20px;
+            overflow-wrap:anywhere;
+        }
+        body.format-pos80 .lugo-logo,
+        body.format-pos58 .lugo-logo{
+            width:94px;
+            margin-bottom:8px;
+        }
+        body.format-pos80 .lugo-qr-block img,
+        body.format-pos58 .lugo-qr-block img{
+            width:120px;
+            height:120px;
+        }
+        body.format-pos80 .brand-head,
+        body.format-pos58 .brand-head{
+            flex-direction:column;
+            align-items:center;
+            text-align:center;
+        }
+        body.format-pos80 .brand-logo{
+            width:74px;
+            max-width:70%;
+        }
+        body.format-pos58 .brand-logo{
+            width:58px;
+            max-width:72%;
+        }
+        body.format-pos80 .brand-copy,
+        body.format-pos58 .brand-copy{
+            width:100%;
+        }
+        body.format-pos80 .qr,
+        body.format-pos58 .qr{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .qr img,
+        body.format-pos58 .qr img{
+            margin:0 auto;
+        }
+        body.format-pos80 table,
+        body.format-pos58 table{
+            display:block;
+            overflow-x:auto;
+        }
+        body.format-pos80 th,
+        body.format-pos80 td,
+        body.format-pos58 th,
+        body.format-pos58 td{
+            padding:6px 5px;
+            font-size:9px;
+        }
+        body.format-pos58 .box,
+        body.format-pos80 .box{
+            padding:9px;
+        }
+        body.format-pos58 .chip,
+        body.format-pos80 .chip{
+            min-height:auto;
+            padding:7px;
+        }
+        body.format-pos58 .totals .grand,
+        body.format-pos80 .totals .grand{
+            font-size:14px;
+        }
+        body.format-pos80 .e31-header,
+        body.format-pos58 .e31-header,
+        body.format-pos80 .e31-footer-grid,
+        body.format-pos58 .e31-footer-grid{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .e31-extra,
+        body.format-pos58 .e31-extra{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .e31-chips,
+        body.format-pos58 .e31-chips{
+            grid-template-columns:1fr;
+        }
+        body.format-pos80 .e31-doc,
+        body.format-pos58 .e31-doc,
+        body.format-pos80 .e33-doc,
+        body.format-pos58 .e33-doc{
+            text-align:left;
+        }
+        body.format-pos80 .e31-brand,
+        body.format-pos58 .e31-brand{
+            flex-direction:column;
+        }
+        body.format-pos80 .e31-totals,
+        body.format-pos58 .e31-totals{
+            width:100%;
+        }
+        body.format-pos80 .e31-doc-grid,
+        body.format-pos58 .e31-doc-grid{
+            grid-template-columns:1fr;
+        }
+        @page sheet-a4 { size: A4 portrait; margin: 10mm; }
+        @page sheet-letter { size: letter portrait; margin: 10mm; }
+        @page sheet-pos80 { size: 80mm auto; margin: 4mm; }
+        @page sheet-pos58 { size: 58mm auto; margin: 3mm; }
+        body.format-a4 .page{page:sheet-a4}
+        body.format-letter .page{page:sheet-letter}
+        body.format-pos80 .page{page:sheet-pos80}
+        body.format-pos58 .page{page:sheet-pos58}
+        @media print{body{background:#fff}.toolbar{display:none}.page{width:auto;min-height:auto;margin:0;box-shadow:none;padding:0}}
+    </style>
+</head>
+<body class="format-${escapeHtml(model.pageFormat || 'a4')}">
+    <div class="toolbar">
+        <label>
+            Formato
+            <select id="pageFormatSelect" onchange="setPageFormat(this.value)">
+                ${optionsHtml}
+            </select>
+        </label>
+        <label>
+            Plantilla
+            <select id="templateSelect" onchange="setPrintTemplate(this.value)">
+                ${templateOptionsHtml}
+            </select>
+        </label>
+        <button onclick="window.print()">Imprimir</button>
+    </div>
+    <div id="printTemplateMount"></div>
+    <script>
+        const STORAGE_KEY = 'simulacion-print-page-format';
+        const TEMPLATE_STORAGE_KEY = 'simulacion-print-template';
+        const templates = ${templatesJson};
+        function setPageFormat(format) {
+            const allowed = ['a4', 'letter', 'pos80', 'pos58'];
+            const safeFormat = allowed.includes(format) ? format : 'a4';
+            document.body.className = 'format-' + safeFormat;
+            const select = document.getElementById('pageFormatSelect');
+            if (select && select.value !== safeFormat) select.value = safeFormat;
+            try { localStorage.setItem(STORAGE_KEY, safeFormat); } catch (_) {}
+        }
+        function setPrintTemplate(template) {
+            const allowed = Object.keys(templates);
+            const safeTemplate = allowed.includes(template) ? template : 'default';
+            const mount = document.getElementById('printTemplateMount');
+            if (mount) mount.innerHTML = templates[safeTemplate] || templates.default;
+            const select = document.getElementById('templateSelect');
+            if (select && select.value !== safeTemplate) select.value = safeTemplate;
+            try { localStorage.setItem(TEMPLATE_STORAGE_KEY, safeTemplate); } catch (_) {}
+        }
+
+        (function restorePageFormat() {
+            let saved = '${escapeHtml(model.pageFormat || 'a4')}';
+            try {
+                const persisted = localStorage.getItem(STORAGE_KEY);
+                if (persisted) saved = persisted;
+            } catch (_) {}
+            setPageFormat(saved);
+        })();
+        (function restoreTemplate() {
+            let saved = '${escapeHtml(model.printTemplate || 'default')}';
+            try {
+                const persisted = localStorage.getItem(TEMPLATE_STORAGE_KEY);
+                if (persisted && templates[persisted]) saved = persisted;
+            } catch (_) {}
+            setPrintTemplate(saved);
+        })();
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function getNodeText(parent, tagName) {
+            if (!parent) return '';
+            const node = parent.getElementsByTagName(tagName)[0];
+            return node?.textContent?.trim() || '';
+        }
+
+        function getNodeTextNs(doc, localName) {
+            const nodes = doc.getElementsByTagNameNS('*', localName);
+            return nodes?.[0]?.textContent?.trim() || '';
+        }
+
+        function getCodigoModificacionNombre(code) {
+            switch ((code || '').trim()) {
+                case '1': return 'Corrige texto del NCF modificado';
+                case '2': return 'Corrige montos del NCF modificado';
+                case '3': return 'Corrige cantidades del NCF modificado';
+                case '4': return 'Referencia sobre el NCF modificado';
+                default: return 'Corrige montos del NCF modificado';
+            }
+        }
+
+        function buildDgiiQrUrl({ tipoEcf, isRfce, rncEmisor, rncComprador, encf, fechaEmision, montoTotal, montoTotalNum, fechaFirma, codigoSeguridad }) {
+            const total = Number.isFinite(montoTotalNum) ? montoTotalNum : (parseFloat(montoTotal) || 0);
+            const isTipo32 = String(tipoEcf || '').trim() === '32';
+            const encfNormalizado = String(encf || '').trim().toUpperCase();
+            const isTipo43 = String(tipoEcf || '').trim() === '43' || encfNormalizado.startsWith('E43');
+            const normalizedComprador = normalizeQrDigits(rncComprador);
+            const baseUrl = isTipo32 && total <= 250000
+                ? 'https://fc.dgii.gov.do/certecf/consultatimbrefc'
+                : 'https://ecf.dgii.gov.do/CerteCF/ConsultaTimbre';
+            const params = new URLSearchParams();
+            params.set('RncEmisor', normalizeQrDigits(rncEmisor));
+            if (!isTipo43 || normalizedComprador) {
+                params.set('RncComprador', normalizedComprador);
+            }
+            params.set('ENCF', encfNormalizado);
+            params.set('FechaEmision', normalizeQrDate(fechaEmision));
+            params.set('MontoTotal', normalizeQrAmount(montoTotal));
+            params.set('FechaFirma', normalizeQrDateTime(fechaFirma));
+            params.set('CodigoSeguridad', (codigoSeguridad || '').trim());
+
+            return `${baseUrl}?${params.toString()}`;
+        }
+
+        function normalizeQrDigits(value) {
+            return String(value || '').replace(/[^\d]/g, '');
+        }
+
+        function normalizeQrDate(value) {
+            const text = String(value || '').trim();
+            const match = text.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+            if (match) {
+                return text;
+            }
+
+            const compactMatch = text.match(/^(\d{2})(\d{2})(\d{4})$/);
+            if (compactMatch) {
+                const [, day, month, year] = compactMatch;
+                return `${day}-${month}-${year}`;
+            }
+
+            return text;
+        }
+
+        function normalizeQrDateTime(value) {
+            const text = String(value || '').trim();
+            const match = text.match(/^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+            if (match) {
+                return text;
+            }
+
+            const compactMatch = text.match(/^(\d{2})(\d{2})(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+            if (compactMatch) {
+                const [, day, month, year, hour, minute, second] = compactMatch;
+                return `${day}-${month}-${year} ${hour}:${minute}:${second}`;
+            }
+
+            return text;
+        }
+
+        function getPrintableTipoNombre(tipo, isRfce) {
+            if (isRfce) return 'Resumen Factura de Consumo Electronica';
+            return tipoNombres[String(tipo || '').trim()] || `e-CF Tipo ${tipo || '-'}`;
+        }
+
+        function getTipoPagoNombre(tipoPago) {
+            const paymentTypes = {
+                '1': 'Contado',
+                '2': 'Credito',
+                '3': 'Gratis',
+                '4': 'Permuta',
+                '5': 'Bonos o certificados',
+                '6': 'Mutuo',
+                '7': 'Otros'
+            };
+            return paymentTypes[String(tipoPago || '').trim()] || (tipoPago || '');
+        }
+
+        function normalizeQrAmount(value) {
+            const num = parseFloat(value);
+            return Number.isFinite(num) ? num.toFixed(2) : '0.00';
+        }
+
+        function formatMoney(value) {
+            const num = parseFloat(value);
+            return Number.isFinite(num)
+                ? num.toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '-';
+        }
+
+        function formatDisplayNumber(value) {
+            const num = parseFloat(value);
+            return Number.isFinite(num)
+                ? num.toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : escapeHtml(value || '-');
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${apiBase}/send-log?limit=200`);
+                const allEntries = await response.json();
+                
+                // Filtrar solo los NCFs de simulación (número >= 100)
+                const simEntries = allEntries.filter(entry => {
+                    if (!entry.ncf) return false;
+                    const numPart = parseInt(entry.ncf.slice(-11), 10);
+                    return numPart >= 100;
+                });
+                
+                // Mantener los últimos 50 de la simulación
+                renderHistory(simEntries.slice(0, 50));
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderHistory(entries) {
+            const list  = document.getElementById('historyList');
+            const empty = document.getElementById('historyEmptyState');
+            list.innerHTML = '';
+
+            if (entries.length === 0) { empty.style.display = 'block'; return; }
+            empty.style.display = 'none';
+
+            entries.forEach(entry => {
+                const tr = document.createElement('tr');
+                const time = new Date(entry.timestampUtc).toLocaleTimeString();
+                tr.innerHTML = `
+                    <td>${entry.sequence}</td>
+                    <td>${time}</td>
+                    <td><code>${entry.ncf}</code></td>
+                    <td>${entry.channel}</td>
+                    <td><span class="status-badge ${entry.approved ? 'status-success' : 'status-error'}">${entry.status}</span></td>
+                    <td class="text-sm text-muted">${entry.message || '-'}</td>
+                `;
+                list.appendChild(tr);
+            });
+        }
+
+        // ─────────────────────────────────────────────
+        // Utilities
+        // ─────────────────────────────────────────────
+        function closeModal() { document.getElementById('xmlModal').style.display = 'none'; }
+
+        function copyXml() {
+            const xml = document.getElementById('xmlContentViewer').textContent;
+            navigator.clipboard.writeText(xml);
+            showNotice('Copiado al portapapeles', 'success');
+        }
+
+        function downloadModalXml() { if (currentModalDownloadAction) currentModalDownloadAction(); }
+
+        function showNotice(msg, type) {
+            const stack = document.getElementById('noticeStack');
+            if (!stack) return;
+            const safeType = ['success', 'error', 'info'].includes(type) ? type : 'info';
+            const notice = document.createElement('div');
+            notice.className = `notice notice-${safeType}`;
+            notice.textContent = `${safeType.toUpperCase()}: ${msg}`;
+            stack.appendChild(notice);
+            window.setTimeout(() => {
+                notice.remove();
+            }, safeType === 'error' ? 6500 : 4200);
+        }
+
+        // ─────────────────────────────────────────────
+        // Initial Load
+        // ─────────────────────────────────────────────
+        loadLiveDocuments();
+
+        // ─────────────────────────────────────────────
+        // Regenerar Simulación
+        // ─────────────────────────────────────────────
+        async function regenerarSimulacion(confirmar = true) {
+            if(!confirm("¿Desea generar un nuevo lote de simulación con nuevos números de secuencia NCF (Sumando 100 automáticamente al bloque actual)?\n\n- Se limpiarán los documentos de simulación actuales para no tener basura.\n- Se generarán nuevos Raw XMLs.\n- Se firmarán automáticamente.\n- Se separarán los RFCEs correspondientes.\n- Se cargarán a la Base de Datos.\n\nEsta operación tomará unos segundos.")) return;
+            
+            beginBusy("Iniciando regeneracion del lote de simulacion...", "Regenerando simulacion");
+            try {
+                showNotice("Iniciando regeneración (Paso 1/3) - Creando Raw XMLs...", "info");
+                updateBusy("Paso 1 de 3: creando XMLs base desde el Excel...");
+                
+                let res1 = await fetch('/api/simulacion-data/regenerate', { method: 'POST' });
+                if(!res1.ok) throw new Error("Error en regeneración de XMLs base");
+                
+                showNotice("Firmando y separando RFCEs (Paso 2/3)...", "info");
+                updateBusy("Paso 2 de 3: firmando XMLs y separando RFCE...");
+                let res2 = await fetch('/api/simulacion-data/sign-and-generate-rfce', { method: 'POST' });
+                if(!res2.ok) throw new Error("Error al firmar y separar comprobantes");
+                
+                showNotice("Cargando comprobantes a BD (Paso 3/3)...", "info");
+                updateBusy("Paso 3 de 3: cargando comprobantes a la base de datos...");
+                let res3 = await fetch('/api/simulacion-data/load-to-database', { method: 'POST' });
+                if(!res3.ok) throw new Error("Error al cargar en Base de Datos");
+
+                showNotice("¡Simulación regenerada y lista!", "success");
+                
+                updateBusy("Actualizando tablas y registros de la simulacion...");
+                await loadLiveDocuments();
+                await loadRfceSimulados();
+                await loadHistory(); // para limpiar el historial si decides borrarlo o actualizar
+                
+            } catch(err) {
+                showNotice("Error: " + err.message, "error");
+            } finally {
+                endBusy();
+            }
+        }
+    </script>
+</body>
+</html>

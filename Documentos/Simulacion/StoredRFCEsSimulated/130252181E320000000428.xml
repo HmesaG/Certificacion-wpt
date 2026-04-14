@@ -1,0 +1,80 @@
+﻿<?xml version="1.0"?>
+<ECF>
+  <Encabezado>
+    <Version>1.0</Version>
+    <IdDoc>
+      <TipoeCF>32</TipoeCF>
+      <eNCF>E320000000428</eNCF>
+      <IndicadorMontoGravado>0</IndicadorMontoGravado>
+      <TipoIngresos>01</TipoIngresos>
+      <TipoPago>1</TipoPago>
+    </IdDoc>
+    <Emisor>
+      <RNCEmisor>130252181</RNCEmisor>
+      <RazonSocialEmisor>DOCUMENTOS ELECTRONICOS PRUEBA FACTURA DE CONSUMO MENOR 250MIL</RazonSocialEmisor>
+      <NombreComercial>DOCUMENTOS ELECTRONICOS</NombreComercial>
+      <DireccionEmisor>AVE. ISABEL AGUIAR NO. 269, ZONA INDUSTRIAL DE HERRERA</DireccionEmisor>
+      <CorreoEmisor>DOCUMENTOSELECTRONICOS@123.COM</CorreoEmisor>
+      <FechaEmision>01-04-2020</FechaEmision>
+    </Emisor>
+    <Comprador>
+      <RNCComprador>131880681</RNCComprador>
+      <RazonSocialComprador>DOCUMENTOS ELECTRONICOS DE 03</RazonSocialComprador>
+      <CorreoComprador>DOCUMENTOSELECTRONICOSDE0612345678969789@123.COM</CorreoComprador>
+      <DireccionComprador>AVE. ISABEL AGUIAR NO. 269, ZONA INDUSTRIAL DE HERRERA</DireccionComprador>
+      <MunicipioComprador>170203</MunicipioComprador>
+      <ProvinciaComprador>170000</ProvinciaComprador>
+    </Comprador>
+    <Totales>
+      <MontoGravadoTotal>55000.00</MontoGravadoTotal>
+      <MontoGravadoI1>55000.00</MontoGravadoI1>
+      <ITBIS1>18</ITBIS1>
+      <TotalITBIS>9900.00</TotalITBIS>
+      <TotalITBIS1>9900.00</TotalITBIS1>
+      <MontoTotal>64900.00</MontoTotal>
+    </Totales>
+  </Encabezado>
+  <DetallesItems>
+    <Item>
+      <NumeroLinea>1</NumeroLinea>
+      <IndicadorFacturacion>1</IndicadorFacturacion>
+      <NombreItem>Celular</NombreItem>
+      <IndicadorBienoServicio>1</IndicadorBienoServicio>
+      <CantidadItem>1</CantidadItem>
+      <UnidadMedida>55</UnidadMedida>
+      <PrecioUnitarioItem>50000.00</PrecioUnitarioItem>
+      <MontoItem>50000.00</MontoItem>
+    </Item>
+    <Item>
+      <NumeroLinea>2</NumeroLinea>
+      <IndicadorFacturacion>1</IndicadorFacturacion>
+      <NombreItem>Cargador</NombreItem>
+      <IndicadorBienoServicio>1</IndicadorBienoServicio>
+      <CantidadItem>1</CantidadItem>
+      <UnidadMedida>23</UnidadMedida>
+      <PrecioUnitarioItem>5000.00</PrecioUnitarioItem>
+      <MontoItem>5000.00</MontoItem>
+    </Item>
+  </DetallesItems>
+  <FechaHoraFirma>24-03-2026 20:27:20</FechaHoraFirma>
+  <Signature xmlns="http://www.w3.org/2000/09/xmldsig#">
+    <SignedInfo>
+      <CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" />
+      <SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" />
+      <Reference URI="">
+        <Transforms>
+          <Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature" />
+          <Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" />
+        </Transforms>
+        <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" />
+        <DigestValue>XT7QpayiwdeEjUJUDEmuTtGPSAEWjua46W/YLRV4hxY=</DigestValue>
+      </Reference>
+    </SignedInfo>
+    <SignatureValue>GgJQDU//cJasCsNtlGNn8i6Cx1g7euRN2nyIONg3vLaIUCU2nl7ncRl1lihzwL6BS3pMcvEfJQGUF7ClMrSb8OWySta3OuwjeCzdLEpaQ3tr1l4/MikjW3qPiOoMEAEnoZYflQ5SQuLMKc253LRmDPy0FZyhKTNnT4DHclku7EWqPpo9gLlGretqzI6W//Ut3ECG5vgdaJ6kxM27se4Pg7yCqEWIwmFtwroXlGXXxpmeKhUM8/YcF7cB0YTV0zepHcWwsDpXJQQfdyRWoBOYMimI8kQO9KfzLN+Z7NVsK8KNcduLR8zvZ9ipW2+nP/dMpUY9WvQyP6dlNNLhy3tA1g==</SignatureValue>
+    <KeyInfo>
+      <X509Data>
+        <X509Certificate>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</X509Certificate>
+      </X509Data>
+    </KeyInfo>
+  </Signature>
+</ECF>
