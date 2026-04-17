@@ -29,6 +29,7 @@ namespace FacturacionDGII.Api.Controllers
         private readonly IRfceDocumentService _rfceDocumentService;
         private readonly ISendLogService _sendLogService;
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IDgiiXmlSigner _xmlSigner;
 
         public FacturacionController(
             IECFService ecfService, 
@@ -37,7 +38,8 @@ namespace FacturacionDGII.Api.Controllers
             IExcelMappingService excelMappingService,
             IRfceDocumentService rfceDocumentService,
             ISendLogService sendLogService,
-            IHttpClientFactory httpClientFactory)
+            IHttpClientFactory httpClientFactory,
+            IDgiiXmlSigner xmlSigner)
         {
             _ecfService = ecfService;
             _context = context;
@@ -46,13 +48,21 @@ namespace FacturacionDGII.Api.Controllers
             _rfceDocumentService = rfceDocumentService;
             _sendLogService = sendLogService;
             _httpClientFactory = httpClientFactory;
+            _xmlSigner = xmlSigner;
         }
     
         [HttpGet("documents")]
-        public IActionResult GetDocuments()
+        public IActionResult GetDocuments([FromQuery] int? empresaId = null)
         {
+            var query = _context.EcfDocuments.AsQueryable();
+
+            if (empresaId.HasValue && empresaId.Value > 0)
+            {
+                query = query.Where(d => d.EmpresaId == empresaId.Value);
+            }
+
             // Order by NCF to follow certification sequence
-            var docs = _context.EcfDocuments.OrderBy(d => d.NCF).ToList();
+            var docs = query.OrderBy(d => d.NCF).ToList();
             foreach (var doc in docs)
             {
                 if (string.IsNullOrWhiteSpace(doc.MensajeDGII))
@@ -65,9 +75,15 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpGet("rfce-documents")]
-        public async Task<IActionResult> GetRfceDocuments()
+        public async Task<IActionResult> GetRfceDocuments([FromQuery] int? empresaId = null)
         {
             var docs = await _rfceDocumentService.ListAsync();
+
+            if (empresaId.HasValue && empresaId.Value > 0)
+            {
+                docs = docs.Where(d => d.EmpresaId == empresaId.Value).ToList();
+            }
+
             var logs = await _sendLogService.GetEntriesAsync();
             var latestRfceByNcf = logs
                 .Where(entry => !string.IsNullOrWhiteSpace(entry.NCF) && IsRfceLogChannel(entry.Channel))
@@ -221,9 +237,24 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpGet("send-log")]
-        public async Task<IActionResult> GetSendLog([FromQuery] int? limit = null)
+        public async Task<IActionResult> GetSendLog([FromQuery] int? limit = null, [FromQuery] int? empresaId = null)
         {
             var entries = await _sendLogService.GetEntriesAsync(limit);
+
+            if (empresaId.HasValue && empresaId.Value > 0)
+            {
+                // We need to filter logs by company too. 
+                // Since SendLogEntry doesn't have EmpresaId directly yet, we filter by NCF's company
+                // Or better, let's assume if it's provided, we should filter by the EcfDocument associated.
+                var docIdsOfCompany = await _context.EcfDocuments
+                    .Where(d => d.EmpresaId == empresaId.Value)
+                    .Select(d => d.Id)
+                    .Cast<int?>()
+                    .ToListAsync();
+
+                entries = entries.Where(e => e.DocumentId.HasValue && docIdsOfCompany.Contains(e.DocumentId.Value)).ToList();
+            }
+
             return Ok(entries.OrderBy(e => e.Sequence));
         }
 
@@ -235,7 +266,7 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("process-excel")]
-        public async Task<IActionResult> ProcessExcel(IFormFile file, [FromQuery] int? limit = null, [FromQuery] bool sendImmediately = false, [FromQuery] string? encf = null)
+        public async Task<IActionResult> ProcessExcel(IFormFile file, [FromQuery] int? limit = null, [FromQuery] bool sendImmediately = false, [FromQuery] string? encf = null, [FromQuery] int? empresaId = null)
         {
             if (file == null || file.Length == 0)
                 return BadRequest(new { error = "No file uploaded." });
@@ -267,13 +298,25 @@ namespace FacturacionDGII.Api.Controllers
 
                 foreach (var ecf in ecfList)
                 {
+                    // Intentar resolver EmpresaId por RNC si no viene explícito
+                    var currentEmpresaId = empresaId;
+                    if (!currentEmpresaId.HasValue)
+                    {
+                        var rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+                        if (!string.IsNullOrEmpty(rncEmisor))
+                        {
+                            var resolved = await _context.Empresas.FirstOrDefaultAsync(e => e.Rnc == rncEmisor && e.Activa);
+                            currentEmpresaId = resolved?.Id;
+                        }
+                    }
+
                     if (sendImmediately)
                     {
-                        await ProcessSingleEcf(ecf);
+                        await ProcessSingleEcf(ecf, currentEmpresaId);
                     }
                     else
                     {
-                        await CreateLocalEcf(ecf);
+                        await CreateLocalEcf(ecf, currentEmpresaId);
                     }
 
                     processedCount++;
@@ -335,11 +378,11 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("send-single")]
-        public async Task<IActionResult> SendSingle([FromBody] Ecf31 ecf)
+        public async Task<IActionResult> SendSingle([FromBody] Ecf31 ecf, [FromQuery] int? empresaId = null)
         {
             try
             {
-                var doc = await ProcessSingleEcf(ecf);
+                var doc = await ProcessSingleEcf(ecf, empresaId);
                 await _context.SaveChangesAsync();
                 return Ok(new { TrackId = doc.TrackId, NCF = doc.NCF });
             }
@@ -349,7 +392,7 @@ namespace FacturacionDGII.Api.Controllers
             }
         }
 
-        private async Task<EcfDocument> ProcessSingleEcf(EcfBase ecf)
+        private async Task<EcfDocument> ProcessSingleEcf(EcfBase ecf, int? empresaId = null)
         {
             // 1. Generate XML (native)
             string xmlContent = _ecfService.GenerateXml(ecf);
@@ -358,7 +401,7 @@ namespace FacturacionDGII.Api.Controllers
             string fileName = $"{GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
 
             // 2. Sign and Send
-            var response = await _ecfService.SignAndSend(xmlContent, fileName);
+            var response = await _ecfService.SignAndSend(xmlContent, fileName, empresaId);
 
             if (response == null || string.IsNullOrWhiteSpace(response.TrackId) || string.IsNullOrWhiteSpace(response.SignedXml))
             {
@@ -378,7 +421,8 @@ namespace FacturacionDGII.Api.Controllers
                 Status = "Enviado",
                 CreatedAt = DateTime.UtcNow,
                 TipoEcf = GetNestedString(ecf, "Encabezado.IdDoc.TipoeCF"),
-                RncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")
+                RncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor"),
+                EmpresaId = empresaId
             };
 
             if (decimal.TryParse(GetNestedString(ecf, "Encabezado.Totales.MontoTotal"), out decimal total))
@@ -546,7 +590,7 @@ namespace FacturacionDGII.Api.Controllers
             string originalXml = await System.IO.File.ReadAllTextAsync(doc.FilePath);
             string resumenXml = _ecfService.GenerateRfceXml(originalXml);
             string fileName = $"{doc.RncEmisor}{doc.NCF}.xml";
-            var response = await _ecfService.SignAndSendResumenConsumo(resumenXml, fileName);
+            var response = await _ecfService.SignAndSendResumenConsumo(resumenXml, fileName, doc.EmpresaId);
 
             if (response == null || !response.IsSuccess)
             {
@@ -680,10 +724,14 @@ namespace FacturacionDGII.Api.Controllers
             });
         }
 
-        private async Task<EcfDocument> CreateLocalEcf(EcfBase ecf)
+        private async Task<EcfDocument> CreateLocalEcf(EcfBase ecf, int? empresaId = null)
         {
             string unsignedXml = _ecfService.GenerateXml(ecf);
-            string signedXml = _ecfService.SignXml(unsignedXml); // Ensure it is signed locally
+            // Si hay empresaId, firmar con ese certificado específicamente
+            string signedXml = empresaId.HasValue 
+                ? _xmlSigner.Sign(unsignedXml, empresaId.Value)
+                : _ecfService.SignXml(unsignedXml);
+
             string fileName = $"{GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
             string filePath = await _storageService.SaveXmlAsync(fileName, signedXml);
 
@@ -696,7 +744,8 @@ namespace FacturacionDGII.Api.Controllers
                 CanalEnvio = "ECF",
                 CreatedAt = DateTime.UtcNow,
                 TipoEcf = GetNestedString(ecf, "Encabezado.IdDoc.TipoeCF"),
-                RncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")
+                RncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor"),
+                EmpresaId = empresaId
             };
 
             if (decimal.TryParse(GetNestedString(ecf, "Encabezado.Totales.MontoTotal"), out decimal total))
@@ -734,13 +783,13 @@ namespace FacturacionDGII.Api.Controllers
             }
 
             string storedXml = await System.IO.File.ReadAllTextAsync(doc.FilePath);
-            string xmlContent = NormalizeStoredXml(storedXml);
+            string xmlContent = NormalizeStoredXml(storedXml, doc.EmpresaId);
             if (!string.Equals(storedXml, xmlContent, StringComparison.Ordinal))
             {
                 doc.FilePath = await _storageService.SaveXmlAsync(doc.FileName!, xmlContent);
             }
 
-            var response = await _ecfService.SignAndSend(xmlContent, doc.FileName!);
+            var response = await _ecfService.SignAndSend(xmlContent, doc.FileName!, doc.EmpresaId);
             if (response == null || string.IsNullOrWhiteSpace(response.TrackId))
             {
                 var errorMessage = response?.ErrorMessage ?? "DGII error or signing failed. Review server logs.";
@@ -755,12 +804,14 @@ namespace FacturacionDGII.Api.Controllers
             return SendResult.Ok(response.TrackId, "local");
         }
 
-        private string NormalizeStoredXml(string xmlContent)
+        private string NormalizeStoredXml(string xmlContent, int? empresaId = null)
         {
             try
             {
                 var ecf = DeserializeStoredXml(xmlContent);
-                return _ecfService.SignXml(_ecfService.GenerateXml(ecf));
+                return empresaId.HasValue 
+                    ? _xmlSigner.Sign(_ecfService.GenerateXml(ecf), empresaId.Value)
+                    : _ecfService.SignXml(_ecfService.GenerateXml(ecf));
             }
             catch
             {
@@ -803,7 +854,7 @@ namespace FacturacionDGII.Api.Controllers
             string originalXml = await System.IO.File.ReadAllTextAsync(doc.FilePath);
             string resumenXml = _ecfService.GenerateRfceXml(originalXml);
             string fileName = $"{doc.RncEmisor}{doc.NCF}.xml";
-            var response = await _ecfService.SignAndSendResumenConsumo(resumenXml, fileName);
+            var response = await _ecfService.SignAndSendResumenConsumo(resumenXml, fileName, doc.EmpresaId);
             if (response == null || !response.IsSuccess)
             {
                 var errorMessage = response?.ErrorMessage ?? "DGII error or signing failed. Review server logs.";
@@ -833,7 +884,7 @@ namespace FacturacionDGII.Api.Controllers
             }
 
             string xmlContent = await System.IO.File.ReadAllTextAsync(doc.FilePath);
-            var response = await _ecfService.SignAndSendResumenConsumo(xmlContent, doc.FileName);
+            var response = await _ecfService.SignAndSendResumenConsumo(xmlContent, doc.FileName, doc.EmpresaId);
             if (response == null || !response.IsSuccess)
             {
                 var errorMessage = response?.ErrorMessage ?? "DGII error or signing failed. Review server logs.";
@@ -1035,17 +1086,17 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpGet("status/{trackId}")]
-        public async Task<IActionResult> GetStatus(string trackId)
+        public async Task<IActionResult> GetStatus(string trackId, [FromQuery] int? empresaId = null)
         {
             try
             {
-                string token = await _ecfService.GetToken();
+                string token = await _ecfService.GetToken(empresaId);
                 if (string.IsNullOrEmpty(token))
                 {
                     return BadRequest(new { error = "Failed to get token from DGII." });
                 }
 
-                string response = await _ecfService.CheckStatus(token, trackId);
+                string response = await _ecfService.CheckStatus(token, trackId, empresaId);
                 
                 // Try to deserialize for a cleaner JSON response if it's JSON
                 try 

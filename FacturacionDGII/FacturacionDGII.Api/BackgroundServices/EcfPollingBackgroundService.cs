@@ -9,6 +9,7 @@ using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Infrastructure.Data;
 using FacturacionDGII.Infrastructure.Utils;
 using FacturacionDGII.Core.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace FacturacionDGII.Api.BackgroundServices
 {
@@ -60,88 +61,115 @@ namespace FacturacionDGII.Api.BackgroundServices
                 var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
                 var ecfService = scope.ServiceProvider.GetRequiredService<IECFService>();
 
+                // 1. Agrupar documentos pendientes por EmpresaId
                 var pendingDocs = context.EcfDocuments
                     .Where(d => (d.Status == "Enviado" || d.Status == "ResumenEnviado") && d.TrackId != null)
+                    .Include(d => d.Empresa)
                     .ToList();
 
                 if (!pendingDocs.Any()) return;
 
-                _logger.LogInformation($"Polling status for {pendingDocs.Count} documents.");
+                _logger.LogInformation("Polling status for {Count} documents across multiple emitters.", pendingDocs.Count);
 
-                // Get valid token for the batch
-                string token = await ecfService.GetToken();
-                if (string.IsNullOrEmpty(token))
-                {
-                    _logger.LogWarning("Could not get token for polling.");
-                    return;
-                }
+                // 2. Procesar por grupos de empresa para optimizar obtención de tokens
+                var groups = pendingDocs.GroupBy(d => d.EmpresaId);
 
-                foreach (var doc in pendingDocs)
+                foreach (var group in groups)
                 {
                     if (stoppingToken.IsCancellationRequested) break;
 
-                    if (string.IsNullOrWhiteSpace(doc.TrackId))
+                    int? empresaId = group.Key;
+                    var empresa = group.First().Empresa;
+
+                    _logger.LogInformation("Processing polling group for Empresa: {Name} (ID: {EmpId})", 
+                        empresa?.RazonSocial ?? "Default", empresaId ?? 0);
+
+                    // 3. Obtener token específico para esta empresa
+                    // NOTA: ecfService.GetToken debe ser sobrecargado o modificado para aceptar EmpresaId
+                    string token = await ecfService.GetToken(empresaId);
+                    
+                    if (string.IsNullOrEmpty(token))
                     {
+                        _logger.LogWarning("Could not get token for Empresa ID: {EmpId}. Skipping group.", empresaId);
                         continue;
                     }
 
-                    _logger.LogInformation($"Checking status for TrackID: {doc.TrackId}");
-                    string response = await ecfService.CheckStatus(token, doc.TrackId);
-
-                    if (!string.IsNullOrEmpty(response))
+                    foreach (var doc in group)
                     {
-                        try
+                        if (stoppingToken.IsCancellationRequested) break;
+
+                        _logger.LogInformation("Checking status for TrackID: {TrackId} (NCF: {NCF})", doc.TrackId, doc.NCF);
+                        
+                        try 
                         {
-                            var statusResult = Newtonsoft.Json.JsonConvert.DeserializeObject<FacturacionDGII.Core.Models.DgiiStatusResponse>(response);
-                            if (statusResult != null && !string.IsNullOrEmpty(statusResult.Estado))
+                            string response = await ecfService.CheckStatus(token, doc.TrackId, empresaId);
+
+                            if (!string.IsNullOrEmpty(response))
                             {
-                                doc.CanalEnvio ??= "ECF";
-                                doc.CodigoRespuestaDGII = statusResult.Codigo;
-                                doc.EstadoRespuestaDGII = statusResult.Estado;
-                                doc.RespuestaDGIIRaw = response;
-                                doc.Status = statusResult.Estado;
-                                if (statusResult.Mensajes != null && statusResult.Mensajes.Any())
-                                {
-                                    doc.MensajeDGII = string.Join("; ", statusResult.Mensajes.Select(m => m.Valor));
-                                }
-                                await _sendLogService.AppendAsync(new SendLogEntry
-                                {
-                                    DocumentId = doc.Id,
-                                    NCF = doc.NCF,
-                                    TipoEcf = doc.TipoEcf,
-                                    Channel = "polling",
-                                    Status = doc.Status,
-                                    Approved = IsApprovedStatus(doc.Status),
-                                    TrackId = doc.TrackId,
-                                    Message = doc.MensajeDGII ?? $"Estado actualizado a {doc.Status}."
-                                });
-                                _logger.LogInformation($"Updated status for {doc.NCF}: {doc.Status}");
+                                await ProcessStatusResponse(doc, response, context);
                             }
                         }
-                        catch (Exception jsonEx)
+                        catch (Exception ex)
                         {
-                            _logger.LogError(jsonEx, $"Error parsing status response for TrackID {doc.TrackId}");
-                            doc.RespuestaDGIIRaw = response;
-                            // Fallback to simple keyword check if JSON parsing fails
-                            if (response.Contains("Aceptado")) doc.Status = "Aceptado";
-                            else if (response.Contains("Rechazado")) doc.Status = "Rechazado";
-
-                            await _sendLogService.AppendAsync(new SendLogEntry
-                            {
-                                DocumentId = doc.Id,
-                                NCF = doc.NCF,
-                                TipoEcf = doc.TipoEcf,
-                                Channel = "polling",
-                                Status = doc.Status,
-                                Approved = IsApprovedStatus(doc.Status),
-                                TrackId = doc.TrackId,
-                                Message = response
-                            });
+                            _logger.LogError(ex, "Error polling TrackID {TrackId}", doc.TrackId);
                         }
                     }
-                }
 
-                await context.SaveChangesAsync(stoppingToken);
+                    await context.SaveChangesAsync(stoppingToken);
+                }
+            }
+        }
+
+        private async Task ProcessStatusResponse(EcfDocument doc, string response, ApplicationDbContext context)
+        {
+            try
+            {
+                var statusResult = Newtonsoft.Json.JsonConvert.DeserializeObject<FacturacionDGII.Core.Models.DgiiStatusResponse>(response);
+                if (statusResult != null && !string.IsNullOrEmpty(statusResult.Estado))
+                {
+                    doc.CanalEnvio ??= "ECF";
+                    doc.CodigoRespuestaDGII = statusResult.Codigo;
+                    doc.EstadoRespuestaDGII = statusResult.Estado;
+                    doc.RespuestaDGIIRaw = response;
+                    doc.Status = statusResult.Estado;
+                    
+                    if (statusResult.Mensajes != null && statusResult.Mensajes.Any())
+                    {
+                        doc.MensajeDGII = string.Join("; ", statusResult.Mensajes.Select(m => m.Valor));
+                    }
+
+                    await _sendLogService.AppendAsync(new SendLogEntry
+                    {
+                        DocumentId = doc.Id,
+                        NCF = doc.NCF,
+                        TipoEcf = doc.TipoEcf,
+                        Channel = "polling",
+                        Status = doc.Status,
+                        Approved = IsApprovedStatus(doc.Status),
+                        TrackId = doc.TrackId,
+                        Message = doc.MensajeDGII ?? $"Estado actualizado a {doc.Status}."
+                    });
+                }
+            }
+            catch (Exception jsonEx)
+            {
+                _logger.LogError(jsonEx, "Error parsing status response for TrackID {TrackId}", doc.TrackId);
+                doc.RespuestaDGIIRaw = response;
+                
+                if (response.Contains("Aceptado")) doc.Status = "Aceptado";
+                else if (response.Contains("Rechazado")) doc.Status = "Rechazado";
+
+                await _sendLogService.AppendAsync(new SendLogEntry
+                {
+                    DocumentId = doc.Id,
+                    NCF = doc.NCF,
+                    TipoEcf = doc.TipoEcf,
+                    Channel = "polling",
+                    Status = doc.Status,
+                    Approved = IsApprovedStatus(doc.Status),
+                    TrackId = doc.TrackId,
+                    Message = "Error parsing JSON, fallback to keyword search."
+                });
             }
         }
 

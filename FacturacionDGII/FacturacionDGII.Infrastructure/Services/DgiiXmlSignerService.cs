@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
 using FacturacionDGII.Infrastructure.Utils;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FacturacionDGII.Infrastructure.Services
 {
@@ -19,10 +20,15 @@ namespace FacturacionDGII.Infrastructure.Services
     {
         private readonly DgiiOptions _options;
         private readonly ILogger<DgiiXmlSignerService>? _logger;
+        private readonly IServiceProvider _serviceProvider;
 
-        public DgiiXmlSignerService(IOptions<DgiiOptions> options, ILogger<DgiiXmlSignerService>? logger = null)
+        public DgiiXmlSignerService(
+            IOptions<DgiiOptions> options, 
+            IServiceProvider serviceProvider,
+            ILogger<DgiiXmlSignerService>? logger = null)
         {
             _options = options.Value;
+            _serviceProvider = serviceProvider;
             _logger = logger;
         }
 
@@ -33,6 +39,22 @@ namespace FacturacionDGII.Infrastructure.Services
                 throw new InvalidOperationException("CertificatePath no configurado en DgiiOptions.");
 
             return Sign(xmlContent, _options.CertificatePath, _options.CertificatePassword);
+        }
+
+        /// <inheritdoc/>
+        public string Sign(string xmlContent, int empresaId)
+        {
+            using var scope = _serviceProvider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<FacturacionDGII.Infrastructure.Data.ApplicationDbContext>();
+            var empresa = db.Empresas.Find(empresaId);
+            
+            if (empresa == null || string.IsNullOrEmpty(empresa.CertificatePath))
+            {
+                _logger?.LogWarning("No se encontró certificado para Empresa ID {Id}. Usando default.", empresaId);
+                return Sign(xmlContent);
+            }
+
+            return Sign(xmlContent, empresa.CertificatePath, empresa.CertificatePassword);
         }
 
         /// <inheritdoc/>

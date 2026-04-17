@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" href="/logo-app.png" type="image/png">
+    <title>Gestión de Empresas - Antigravity</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/portal-navigation.js" defer></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --bg-glass: rgba(255, 255, 255, 0.7);
+            --bg-glass-dark: rgba(15, 23, 42, 0.8);
+        }
+
+        .empresa-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-left: 4px solid transparent;
+        }
+        .empresa-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+            border-left-color: var(--primary);
+        }
+        .empresa-card.active {
+            border-left-color: var(--success);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+        }
+
+        .form-control {
+            width: 100%;
+            background: var(--bg-muted);
+            border: 1px solid var(--border);
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            color: var(--text-main);
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .badge-env {
+            padding: 0.25rem 0.5rem;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .badge-production { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+        .badge-certification { background: rgba(59, 130, 246, 0.1); color: var(--info); }
+    </style>
+</head>
+<body data-portal-page="empresas">
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">DGII Portal</div>
+            </div>
+            <nav class="nav-links">
+                <a href="/index.html" class="nav-link">
+                    <div class="nav-link-icon">📄</div>
+                    <div>
+                        <strong>Facturas e-CF</strong>
+                        <span>Panel Central</span>
+                    </div>
+                </a>
+                <a href="/empresas.html" class="nav-link active">
+                    <div class="nav-link-icon">🏢</div>
+                    <div>
+                        <strong>Empresas</strong>
+                        <span>Multi-Tenant</span>
+                    </div>
+                </a>
+                <hr class="nav-divider">
+                <a href="/simulacion-ecf.html" class="nav-link">
+                    <div class="nav-link-icon">📈</div>
+                    <div>
+                        <strong>Simulación</strong>
+                        <span>Metas DGII</span>
+                    </div>
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <div class="eyebrow">Configuración Corporativa</div>
+                <h1>Gestión de Empresas</h1>
+                <p>Configura múltiples emisores, certificados y ambientes de trabajo.</p>
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-value" id="count-total">0</span>
+                    <span class="stat-label">Empresas Total</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="count-active">0</span>
+                    <span class="stat-label">Emisores Activos</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="count-docs">0</span>
+                    <span class="stat-label">Documentos Hoy</span>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold">Mis Empresas</h2>
+                <button class="btn btn-primary" onclick="openEmpresaModal()">
+                    <span>+</span> Nueva Empresa
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="empresa-list">
+                <!-- Empresas se cargan aquí -->
+            </div>
+
+            <div id="empty-state" class="empty-state" style="display:none">
+                <div class="mb-4" style="font-size: 3rem">🏢</div>
+                <h3>No hay empresas configuradas</h3>
+                <p>Agregue su primera empresa para comenzar a emitir comprobantes.</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Empresa -->
+    <div id="empresaModal" class="modal">
+        <div class="modal-content" style="max-width: 500px">
+            <div class="modal-header">
+                <h3 id="modalTitle">Configurar Empresa</h3>
+                <span class="close" onclick="closeModal()">&times;</span>
+            </div>
+            <form id="empresaForm" onsubmit="saveEmpresa(event)">
+                <input type="hidden" id="empId">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>RNC Emisor</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="empRnc" class="form-control" required maxlength="11" placeholder="Ej: 132890638" onblur="lookupEmpresaByRnc()">
+                            <button type="button" class="btn btn-outline" onclick="lookupEmpresaByRnc()">Consultar</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Razón Social</label>
+                        <input type="text" id="empRazonSocial" class="form-control" required placeholder="Nombre legal de la empresa">
+                    </div>
+                    <div class="form-group">
+                        <label>Ambiente DGII</label>
+                        <select id="empAmbiente" class="form-control">
+                            <option value="Certification">Certificación</option>
+                            <option value="Production">Producción</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Certificado (.p12 / .pfx)</label>
+                        <input type="file" id="empCertFile" class="form-control" accept=".p12,.pfx">
+                        <small class="text-muted block mt-2">El archivo se guardarÃ¡ dentro del proyecto, en una carpeta propia de esta empresa.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Contraseña Certificado</label>
+                        <input type="password" id="empCertPassword" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label>Carpeta local de la empresa</label>
+                        <input type="text" id="empStorageFolder" class="form-control" readonly placeholder="Se generarÃ¡ automÃ¡ticamente al guardar">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Empresa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="noticeBar" class="notice notice-floating" style="display:none"></div>
+
+    <script>
+        const apiBase = '/api/empresas';
+        let noticeTimer = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadEmpresas();
+        });
+
+        async function loadEmpresas() {
+            try {
+                const res = await fetch(apiBase);
+                if (!res.ok) throw new Error('Error al cargar empresas');
+                const empresas = await res.json();
+                renderEmpresas(empresas);
+                updateStats(empresas);
+            } catch (err) {
+                showNotice(err.message, 'error');
+            }
+        }
+
+        function renderEmpresas(empresas) {
+            const list = document.getElementById('empresa-list');
+            const empty = document.getElementById('empty-state');
+            
+            if (empresas.length === 0) {
+                list.innerHTML = '';
+                empty.style.display = 'block';
+                return;
+            }
+            
+            empty.style.display = 'none';
+            list.innerHTML = empresas.map(emp => `
+                <div class="card empresa-card p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <span class="badge-env ${emp.ambiente === 'Production' ? 'badge-production' : 'badge-certification'}">
+                                ${emp.ambiente}
+                            </span>
+                            <h3 class="mt-2 font-bold text-lg">${emp.razonSocial}</h3>
+                            <code class="text-primary font-bold">${emp.rnc}</code>
+                        </div>
+                        <div class="flex gap-2">
+                             <button class="btn btn-small btn-outline" onclick="editEmpresa(${emp.id})">✏️</button>
+                             <button class="btn btn-small btn-outline text-danger" onclick="deleteEmpresa(${emp.id})">🗑️</button>
+                        </div>
+                    </div>
+                    <div class="text-xs text-muted">
+                        <p>📍 ${emp.certificatePath || 'Sin certificado'}</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-dashed border-slate-700">
+                        <button class="btn btn-small btn-outline w-full" onclick="setActiveCompany(${emp.id})">
+                            Usar como emisor activo
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats(empresas) {
+            document.getElementById('count-total').textContent = empresas.length;
+            document.getElementById('count-active').textContent = empresas.length > 0 ? 1 : 0; // Por ahora simplificado
+        }
+
+        function openEmpresaModal(emp = null) {
+            document.getElementById('empresaForm').reset();
+            document.getElementById('empId').value = emp ? emp.id : '';
+            document.getElementById('modalTitle').textContent = emp ? 'Editar Empresa' : 'Nueva Empresa';
+            document.getElementById('empCertFile').value = '';
+            document.getElementById('empStorageFolder').value = '';
+            
+            if (emp) {
+                document.getElementById('empRnc').value = emp.rnc;
+                document.getElementById('empRazonSocial').value = emp.razonSocial;
+                document.getElementById('empAmbiente').value = emp.ambiente;
+                document.getElementById('empStorageFolder').value = emp.storageFolder || '';
+            }
+            
+            document.getElementById('empresaModal').classList.add('is-open');
+        }
+
+        function closeModal() {
+            document.getElementById('empresaModal').classList.remove('is-open');
+        }
+
+        async function editEmpresa(id) {
+            try {
+                const res = await fetch(`${apiBase}/${id}`);
+                const emp = await res.json();
+                openEmpresaModal(emp);
+            } catch (err) {
+                showNotice('Error al obtener datos', 'error');
+            }
+        }
+
+        async function deleteEmpresa(id) {
+            if (!confirm('¿Está seguro de eliminar esta empresa?')) return;
+            try {
+                const res = await fetch(`${apiBase}/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showNotice('Empresa eliminada', 'success');
+                    loadEmpresas();
+                }
+            } catch (err) {
+                showNotice('Error al eliminar', 'error');
+            }
+        }
+
+        async function saveEmpresa(e) {
+            e.preventDefault();
+            const id = document.getElementById('empId').value;
+            const payload = {
+                rnc: document.getElementById('empRnc').value,
+                razonSocial: document.getElementById('empRazonSocial').value,
+                ambiente: document.getElementById('empAmbiente').value,
+                certificatePassword: document.getElementById('empCertPassword').value
+            };
+
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `${apiBase}/${id}` : apiBase;
+
+            try {
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    showNotice('Empresa guardada con éxito', 'success');
+                    closeModal();
+                    loadEmpresas();
+                } else {
+                    const err = await res.json();
+                    showNotice(err.message || 'Error al guardar', 'error');
+                }
+            } catch (err) {
+                showNotice('Error de conexión', 'error');
+            }
+        }
+
+        function showNotice(message, type = 'success') {
+            const notice = document.getElementById('noticeBar');
+            notice.textContent = message;
+            notice.className = `notice notice-floating ${type}`;
+            notice.style.display = 'block';
+            if (noticeTimer) clearTimeout(noticeTimer);
+            noticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 5000);
+        }
+
+        function setActiveCompany(id) {
+             localStorage.setItem('activeEmpresaId', id);
+             showNotice('Emisor activo actualizado. Redirigiendo...', 'success');
+             setTimeout(() => { window.location.href = '/index.html'; }, 800);
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('empresaModal');
+            if (event.target == modal) closeModal();
+        }
+    </script>
+</body>
+</html>

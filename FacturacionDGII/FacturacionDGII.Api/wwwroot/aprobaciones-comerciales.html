@@ -8,12 +8,13 @@
     <title>Aprobaciones Comerciales - Antigravity</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/portal-navigation.js" defer></script>
     <style>
         .loading { display: none; margin-left: 1rem; color: var(--primary); font-weight: 600; }
         .btn-tab.active { background: var(--primary); color: white; }
     </style>
 </head>
-<body>
+<body data-portal-page="aprobaciones">
     <div class="app-layout">
         <aside class="sidebar" aria-label="Navegaci&#243;n principal">
             <div class="sidebar-header">
@@ -32,6 +33,10 @@
                     <strong>Simulaci&#243;n</strong>
                     <span>Seguimiento de metas paso 4</span>
                 </a>
+                <a class="nav-link" href="/empresas.html">
+                    <strong>Empresas</strong>
+                    <span>Gestión de Emisores Multi-Tenant</span>
+                </a>
                 <a class="nav-link" href="/instructivo-operativo.html">
                     <strong>Instructivo</strong>
                     <span>Gu&#237;a operativa y soporte</span>
@@ -47,7 +52,7 @@
             </header>
 
             <div class="actions mt-8">
-                <button class="btn" onclick="document.getElementById('fileInput').click()">
+                <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
                     <span class="icon" aria-hidden="true">+</span> Cargar Excel
                 </button>
                 <input type="file" id="fileInput" accept=".xlsx" onchange="uploadFile(this)" style="display:none">

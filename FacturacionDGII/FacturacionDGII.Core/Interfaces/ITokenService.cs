@@ -15,12 +15,17 @@ namespace FacturacionDGII.Core.Interfaces
         Task<string?> GetTokenAsync();
 
         /// <summary>
+        /// Obtiene el token activo para una empresa específica manejada por el sistema.
+        /// </summary>
+        Task<string?> GetTokenAsync(int empresaId);
+
+        /// <summary>
         /// Obtiene un token usando credenciales de certificado explícitas.
         /// No usa caché — útil para validación puntual o multi-empresa.
         /// </summary>
         Task<string?> GetTokenAsync(string certPath, string certPass);
 
         /// <summary>Invalida el token en caché forzando renovación en la próxima llamada.</summary>
-        void InvalidateCache();
+        void InvalidateCache(int? empresaId = null);
     }
 }

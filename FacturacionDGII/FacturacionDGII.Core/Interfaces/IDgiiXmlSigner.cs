@@ -13,6 +13,11 @@ namespace FacturacionDGII.Core.Interfaces
         string Sign(string xmlContent);
 
         /// <summary>
+        /// Firma el XML usando el certificado de una empresa específica.
+        /// </summary>
+        string Sign(string xmlContent, int empresaId);
+
+        /// <summary>
         /// Firma el XML usando un certificado explícito.
         /// </summary>
         /// <param name="xmlContent">XML sin firmar.</param>

@@ -10,22 +10,29 @@ using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using FacturacionDGII.Infrastructure.Data;
 
 namespace FacturacionDGII.Infrastructure.Services
 {
     public class RfceDocumentService : IRfceDocumentService
     {
         private readonly IECFService _ecfService;
+        private readonly IDgiiXmlSigner _xmlSigner;
+        private readonly ApplicationDbContext _context;
         private readonly ILogger<RfceDocumentService>? _logger;
         private readonly string _basePath;
         private readonly string _sourceXmlBasePath;
 
         public RfceDocumentService(
             IECFService ecfService,
+            IDgiiXmlSigner xmlSigner,
+            ApplicationDbContext context,
             IOptions<DgiiOptions> options,
             ILogger<RfceDocumentService>? logger = null)
         {
             _ecfService = ecfService;
+            _xmlSigner = xmlSigner;
+            _context = context;
             _logger = logger;
             _basePath = Path.IsPathRooted(options.Value.RfceStoragePath)
                 ? options.Value.RfceStoragePath
@@ -80,9 +87,19 @@ namespace FacturacionDGII.Infrastructure.Services
                     continue;
                 }
 
+                string rnc = values.GetValueOrDefault("RNCEmisor") ?? "000000000";
+                
+                // Resolver empresaId por RNC
+                var empresa = _context.Empresas.FirstOrDefault(e => e.Rnc == rnc && e.Activa);
+                int? empresaId = empresa?.Id;
+
                 string injectedSecurityCode = ResolveInjectedSecurityCode(values);
                 string xml = BuildRfceXml(values, injectedSecurityCode);
-                string signedXml = _ecfService.SignXml(xml, validateXsd: false);
+                
+                // Firmar con el certificado de la empresa si existe
+                string signedXml = empresaId.HasValue 
+                    ? _xmlSigner.Sign(xml, empresaId.Value)
+                    : _ecfService.SignXml(xml, validateXsd: false);
                 var validation = _ecfService.ValidateAgainstXsd(signedXml, "RFCE32SIGNED");
                 if (!validation.IsValid)
                 {
@@ -93,7 +110,6 @@ namespace FacturacionDGII.Infrastructure.Services
                     continue;
                 }
 
-                string rnc = values.GetValueOrDefault("RNCEmisor") ?? "000000000";
                 string encf = values.GetValueOrDefault("ENCF") ?? values.GetValueOrDefault("eNCF") ?? "RFCE";
                 string fileName = $"{rnc}{encf}.xml";
                 string filePath = Path.Combine(_basePath, fileName);
@@ -141,7 +157,8 @@ namespace FacturacionDGII.Infrastructure.Services
                         MontoTotal = ParseDecimal(CleanValue(totales?.Element("MontoTotal")?.Value)),
                         FileName = fileInfo.Name,
                         FilePath = fileInfo.FullName,
-                        CreatedAt = fileInfo.CreationTime
+                        CreatedAt = fileInfo.CreationTime,
+                        EmpresaId = GetEmpresaIdByRnc(CleanValue(emisor?.Element("RNCEmisor")?.Value))
                     });
                     sequence++;
                 }
@@ -436,6 +453,12 @@ namespace FacturacionDGII.Infrastructure.Services
             }
 
             return null;
+        }
+
+        private int? GetEmpresaIdByRnc(string? rnc)
+        {
+            if (string.IsNullOrWhiteSpace(rnc)) return null;
+            return _context.Empresas.FirstOrDefault(e => e.Rnc == rnc)?.Id;
         }
 
         private static string NormalizeEncf(string? encf)

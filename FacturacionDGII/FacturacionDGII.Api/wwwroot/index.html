@@ -8,6 +8,7 @@
     <title>Certificación DGII - Antigravity</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/portal-navigation.js" defer></script>
     <style>
         :root {
             --primary: #6366f1;
@@ -48,7 +49,7 @@
         .floating-action.is-visible { transform: scale(1); }
     </style>
 </head>
-<body>
+<body data-portal-page="dashboard">
     <div class="app-layout">
         <aside class="sidebar">
             <div class="sidebar-header">
@@ -91,6 +92,13 @@
                         <span>Flujo Comercial</span>
                     </div>
                 </a>
+                <a href="/empresas.html" class="nav-link">
+                    <div class="nav-link-icon">🏢</div>
+                    <div>
+                        <strong>Empresas</strong>
+                        <span>Multi-Tenant</span>
+                    </div>
+                </a>
                 <a href="/simulacion-ecf.html" class="nav-link">
                     <div class="nav-link-icon">📈</div>
                     <div>
@@ -103,10 +111,18 @@
 
         <main class="main-content">
             <div id="main-portal-content">
-                <header>
-                    <div class="eyebrow">Sistema de Facturación Electrónica</div>
-                    <h1 id="panelTitle">Panel de Certificación</h1>
-                    <p id="panelDesc">Carga, valida y envía tus comprobantes electrónicos a la DGII.</p>
+                <header style="display: flex; justify-content: space-between; align-items: start;">
+                    <div>
+                        <div class="eyebrow">Sistema de Facturación Electrónica</div>
+                        <h1 id="panelTitle">Panel de Certificación</h1>
+                        <p id="panelDesc">Carga, valida y envía tus comprobantes electrónicos a la DGII.</p>
+                    </div>
+                    <div class="company-selector-container" style="padding: 1rem; background: rgba(255,255,255,0.03); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                        <label class="text-xs font-bold uppercase text-muted mb-1 block" style="font-size: 0.65rem; letter-spacing: 0.05em;">Empresa Seleccionada</label>
+                        <select id="globalEmpresaSelector" class="form-control" onchange="onEmpresaChange()" style="min-width: 250px; background: rgba(15, 23, 42, 0.8); color: white; border-color: var(--primary);">
+                            <option value="">Cargando empresas...</option>
+                        </select>
+                    </div>
                 </header>
 
                 <div id="panel-ecf" class="tab-panel active">
@@ -341,21 +357,23 @@
         let currentModalDownloadAction = null;
 
         // UI Helpers
-        function switchMainPanel(id) {
+        function switchMainPanel(id, options = {}) {
             currentPanel = id;
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             document.getElementById(id).classList.add('active');
-            
-            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-            const linkId = id === 'panel-ecf' ? 'navBtnEcf' : 
-                         id === 'panel-rfce' ? 'navBtnRfce' : 
-                         id === 'panel-sendlog' ? 'navBtnSendLog' : 'navBtnTestApis';
-            const navLink = document.getElementById(linkId);
-            if (navLink) navLink.classList.add('active');
 
             const isMainPortal = ['panel-ecf','panel-rfce','panel-sendlog'].includes(id);
             document.getElementById('main-portal-content').style.display = isMainPortal ? 'block' : 'none';
             document.getElementById('panel-test-apis').style.display = id === 'panel-test-apis' ? 'block' : 'none';
+
+            if (window.portalSidebar?.setActivePanel) {
+                window.portalSidebar.setActivePanel(id);
+            }
+
+            if (options.syncUrl) {
+                const nextUrl = `${window.location.pathname}?panel=${encodeURIComponent(id)}`;
+                window.history.replaceState({}, '', nextUrl);
+            }
 
             updateFloatingButtonVisibility();
         }
@@ -390,8 +408,9 @@
 
         // Core Actions
         async function loadDocuments() {
+            const empId = document.getElementById('globalEmpresaSelector')?.value || '';
             try {
-                const res = await fetch(`${apiBase}/documents`);
+                const res = await fetch(`${apiBase}/documents?empresaId=${empId}`);
                 if (res.ok) {
                     currentDocs = await res.json();
                     renderTable(currentDocs);
@@ -400,8 +419,9 @@
         }
 
         async function loadRfceDocuments() {
+            const empId = document.getElementById('globalEmpresaSelector')?.value || '';
             try {
-                const res = await fetch(`${apiBase}/rfce-documents`);
+                const res = await fetch(`${apiBase}/rfce-documents?empresaId=${empId}`);
                 if (res.ok) {
                     rfceDocs = await res.json();
                     renderRfceTable(rfceDocs);
@@ -410,8 +430,9 @@
         }
 
         async function loadSendLog() {
+            const empId = document.getElementById('globalEmpresaSelector')?.value || '';
             try {
-                const res = await fetch(`${apiBase}/send-log`);
+                const res = await fetch(`${apiBase}/send-log?empresaId=${empId}`);
                 if (res.ok) renderSendLog(await res.json());
             } catch (err) { console.error(err); }
         }
@@ -537,9 +558,11 @@
 
         async function uploadFile(input) {
             if (!input.files.length) return;
+            const empId = document.getElementById('globalEmpresaSelector')?.value || '';
             const fd = new FormData(); fd.append('file', input.files[0]);
             try {
-                const res = await fetch(`${apiBase}/process-excel?sendImmediately=false`, { method: 'POST', body: fd });
+                const url = `${apiBase}/process-excel?sendImmediately=false` + (empId ? `&empresaId=${empId}` : '');
+                const res = await fetch(url, { method: 'POST', body: fd });
                 if (res.ok) { showNotice('Excel procesado.', 'success'); loadDocuments(); }
                 else showNotice('Error al procesar Excel.', 'error');
             } catch (err) { console.error(err); } finally { input.value = ''; }
@@ -600,7 +623,7 @@
                 const res = await fetch(`${apiBase}/xml/${id}`);
                 const xml = await res.text();
                 document.getElementById('xmlContentViewer').textContent = xml;
-                document.getElementById('xmlModal').style.display = 'block';
+                document.getElementById('xmlModal').classList.add('is-open');
                 currentModalDownloadAction = () => window.location.href = `${apiBase}/xml-download/${id}`;
             } catch (err) { console.error(err); }
         }
@@ -610,12 +633,12 @@
                 const res = await fetch(`${apiBase}/rfce-generated-xml/${encodeURIComponent(encf)}`);
                 const xml = await res.text();
                 document.getElementById('xmlContentViewer').textContent = xml;
-                document.getElementById('xmlModal').style.display = 'block';
+                document.getElementById('xmlModal').classList.add('is-open');
                 currentModalDownloadAction = () => window.location.href = `${apiBase}/rfce-generated-download/${encodeURIComponent(encf)}`;
             } catch (err) { console.error(err); }
         }
 
-        function closeModal() { document.getElementById('xmlModal').style.display = 'none'; }
+        function closeModal() { document.getElementById('xmlModal').classList.remove('is-open'); }
         function copyXml() { 
             navigator.clipboard.writeText(document.getElementById('xmlContentViewer').textContent);
             showNotice('Copiado', 'success');
@@ -808,12 +831,50 @@
              };
              document.getElementById(type === 'recv' ? 'wpt-inp-recv-xml' : 'wpt-inp-aprob-xml').value = samples[type];
         }
-        // Init
-        window.onload = () => {
+        async function loadGlobalEmpresas() {
+            try {
+                const res = await fetch('/api/empresas');
+                if (!res.ok) return;
+                const empresas = await res.json();
+                const selector = document.getElementById('globalEmpresaSelector');
+                if (!selector) return;
+
+                let options = '<option value="">[ Todas las Empresas ]</option>';
+                empresas.forEach(emp => {
+                    options += `<option value="${emp.id}">${emp.razonSocial} (${emp.rnc})</option>`;
+                });
+                selector.innerHTML = options;
+
+                const savedId = localStorage.getItem('activeEmpresaId');
+                if (savedId && Array.from(selector.options).some(o => o.value === savedId)) {
+                    selector.value = savedId;
+                }
+            } catch (err) {
+                console.error("Error loading empresas:", err);
+            }
+        }
+
+        function onEmpresaChange() {
+            const id = document.getElementById('globalEmpresaSelector').value;
+            localStorage.setItem('activeEmpresaId', id);
             loadDocuments();
             loadRfceDocuments();
             loadSendLog();
-            setInterval(() => { loadDocuments(); loadRfceDocuments(); loadSendLog(); }, 30000);
+        }
+
+        // Init
+        window.onload = async () => {
+            const initialPanel = new URLSearchParams(window.location.search).get('panel');
+            switchMainPanel(initialPanel || 'panel-ecf');
+            await loadGlobalEmpresas();
+            loadDocuments();
+            loadRfceDocuments();
+            loadSendLog();
+            setInterval(() => { 
+                loadDocuments(); 
+                loadRfceDocuments(); 
+                loadSendLog(); 
+            }, 30000);
         };
     </script>
 </body>

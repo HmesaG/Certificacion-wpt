@@ -19,5 +19,9 @@ namespace FacturacionDGII.Core.Models
         public string FileName { get; set; } = string.Empty;
         public string FilePath { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
+        
+        // ── Multi-empresa ─────────────────────────────────────────────────────
+        public int? EmpresaId { get; set; }
+        public Empresa? Empresa { get; set; }
     }
 }

@@ -26,17 +26,20 @@ namespace FacturacionDGII.Infrastructure.Services
         private readonly ILogger<ECFService>? _logger;
         private readonly ITokenService _tokenService;
         private readonly IDgiiXmlSigner _xmlSigner;
+        private readonly IDgiiHttpClient _dgiiHttp;
 
         public ECFService(
             IOptions<DgiiOptions> options,
             ITokenService tokenService,
             IDgiiXmlSigner xmlSigner,
+            IDgiiHttpClient dgiiHttp,
             string? xsdDirectory = null,
             ILogger<ECFService>? logger = null)
         {
             _options = options.Value;
             _tokenService = tokenService;
             _xmlSigner = xmlSigner;
+            _dgiiHttp = dgiiHttp;
             _xsdDirectory = xsdDirectory ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "XSD");
             _logger = logger;
         }
@@ -438,37 +441,43 @@ namespace FacturacionDGII.Infrastructure.Services
         }
 
         /// <summary>Obtiene token usando el certificado configurado (con caché automático).</summary>
-        public Task<string> GetToken() => _tokenService.GetTokenAsync()!;
+        public Task<string> GetToken(int? empresaId = null) 
+        {
+            if (empresaId.HasValue)
+                return _tokenService.GetTokenAsync(empresaId.Value)!;
+            
+            return _tokenService.GetTokenAsync()!;
+        }
 
         /// <summary>Obtiene token con credenciales de certificado explícitas (sin caché).</summary>
         public Task<string> GetToken(string certPath, string certPass) => _tokenService.GetTokenAsync(certPath, certPass)!;
 
-        public async Task<SendResponse> SignAndSend(string xmlContent, string fileName)
+        public async Task<SendResponse> SignAndSend(string xmlContent, string fileName, int? empresaId = null)
         {
-            return await SignAndSendInternal(xmlContent, fileName, _options.Endpoints.Recepcion);
+            return await SignAndSendInternal(xmlContent, fileName, _options.Endpoints.Recepcion, empresaId);
         }
 
-        public async Task<SendResponse> SignAndSendResumenConsumo(string xmlContent, string fileName)
+        public async Task<SendResponse> SignAndSendResumenConsumo(string xmlContent, string fileName, int? empresaId = null)
         {
             var endpoint = !string.IsNullOrWhiteSpace(_options.Endpoints.RecepcionResumenConsumo)
                 ? _options.Endpoints.RecepcionResumenConsumo
                 : _options.Endpoints.Recepcion;
 
-            return await SignAndSendInternal(xmlContent, fileName, endpoint);
+            return await SignAndSendInternal(xmlContent, fileName, endpoint, empresaId);
         }
 
-        public async Task<SendResponse> SendSignedAprobacionComercial(string signedXmlContent, string fileName)
+        public async Task<SendResponse> SendSignedAprobacionComercial(string signedXmlContent, string fileName, int? empresaId = null)
         {
             string tempFile = null;
             try
             {
-                string token = await GetToken();
+                string token = await GetToken(empresaId);
                 tempFile = Path.Combine(Path.GetTempPath(), fileName);
                 await File.WriteAllTextAsync(tempFile, NormalizeXmlDeclaration(signedXmlContent), new UTF8Encoding(false));
 
-                RestApi sendApi = new RestApi(_options.Endpoints.AprobacionComercial);
-                string result = await sendApi.PostRequest(tempFile, token, null);
-                string rawResponse = sendApi.response;
+                var httpResp = await _dgiiHttp.PostXmlFileAsync(
+                    _options.Endpoints.AprobacionComercial, tempFile, token);
+                string rawResponse = httpResp.Body;
 
                 dynamic? json = string.IsNullOrWhiteSpace(rawResponse) ? null : JsonConvert.DeserializeObject(rawResponse);
                 string? code = json?.codigo?.ToString();
@@ -486,12 +495,13 @@ namespace FacturacionDGII.Infrastructure.Services
                     IsSuccess = isSuccess,
                     TrackId = trackId,
                     SignedXml = signedXmlContent,
-                    ErrorMessage = isSuccess ? null : (!string.IsNullOrWhiteSpace(rawResponse) ? rawResponse : result),
+                    ErrorMessage = isSuccess ? null : rawResponse,
                     RawResponse = rawResponse
                 };
             }
             catch (Exception ex)
             {
+                _logger?.LogError(ex, "Error enviando Aprobación Comercial: {Message}", ex.Message);
                 return new SendResponse
                 {
                     IsSuccess = false,
@@ -504,22 +514,22 @@ namespace FacturacionDGII.Infrastructure.Services
             finally
             {
                 if (!string.IsNullOrEmpty(tempFile) && File.Exists(tempFile))
-                {
                     File.Delete(tempFile);
-                }
             }
         }
 
-        private async Task<SendResponse> SignAndSendInternal(string xmlContent, string fileName, string endpoint)
+        private async Task<SendResponse> SignAndSendInternal(string xmlContent, string fileName, string endpoint, int? empresaId = null)
         {
             string tempFile = null;
             try
             {
                 var isResumenEndpoint = endpoint.Contains("recepcionfc", StringComparison.OrdinalIgnoreCase);
-                string token = await GetToken();
+                string token = await GetToken(empresaId);
 
                 // Sign XML via dedicated signer service
-                string preSigned = _xmlSigner.Sign(xmlContent);
+                string preSigned = empresaId.HasValue 
+                    ? _xmlSigner.Sign(xmlContent, empresaId.Value)
+                    : _xmlSigner.Sign(xmlContent);
                 XmlDocument doc = new XmlDocument();
                 doc.LoadXml(preSigned);
 
@@ -546,14 +556,13 @@ namespace FacturacionDGII.Infrastructure.Services
                 var signedContent = NormalizeXmlDeclaration(await File.ReadAllTextAsync(tempFile));
                 await File.WriteAllTextAsync(tempFile, signedContent, new UTF8Encoding(false));
 
-                // Send to DGII
-                RestApi sendApi = new RestApi(endpoint);
-                string trackId = await sendApi.PostRequest(tempFile, token, null);
+                // Enviar a DGII vía IDgiiHttpClient (con reintentos Polly)
+                var httpResp = await _dgiiHttp.PostXmlFileAsync(endpoint, tempFile, token);
+                var rawBody = httpResp.Body;
 
                 if (isResumenEndpoint)
                 {
-                    var rawResponse = sendApi.response;
-                    dynamic? json = string.IsNullOrWhiteSpace(rawResponse) ? null : JsonConvert.DeserializeObject(rawResponse);
+                    dynamic? json = string.IsNullOrWhiteSpace(rawBody) ? null : JsonConvert.DeserializeObject(rawBody);
                     var codigo = json?.codigo?.ToString();
                     var estado = json?.estado?.ToString();
                     var isSuccess = string.Equals(codigo, "1", StringComparison.OrdinalIgnoreCase)
@@ -565,22 +574,26 @@ namespace FacturacionDGII.Infrastructure.Services
                         IsSuccess = isSuccess,
                         TrackId = null,
                         SignedXml = signedContent,
-                        ErrorMessage = isSuccess ? null : (rawResponse ?? trackId),
-                        RawResponse = rawResponse
+                        ErrorMessage = isSuccess ? null : rawBody,
+                        RawResponse = rawBody
                     };
                 }
 
-                if (string.IsNullOrWhiteSpace(trackId)
-                    || trackId.StartsWith("Error:", StringComparison.OrdinalIgnoreCase)
-                    || trackId.StartsWith("TrackId not found", StringComparison.OrdinalIgnoreCase))
+                // Para endpoints normales, extraer TrackId del JSON
+                dynamic? ecfJson = string.IsNullOrWhiteSpace(rawBody) ? null : JsonConvert.DeserializeObject(rawBody);
+                string? trackId = ecfJson?.trackId?.ToString();
+
+                if (string.IsNullOrWhiteSpace(trackId))
                 {
+                    _logger?.LogWarning("DGII no devolvió TrackId. Status={Status} Body={Body}",
+                        httpResp.StatusCode, rawBody);
                     return new SendResponse
                     {
                         IsSuccess = false,
                         TrackId = null,
                         SignedXml = signedContent,
-                        ErrorMessage = trackId,
-                        RawResponse = sendApi.response
+                        ErrorMessage = rawBody,
+                        RawResponse = rawBody
                     };
                 }
 
@@ -590,7 +603,7 @@ namespace FacturacionDGII.Infrastructure.Services
                     TrackId = trackId,
                     SignedXml = signedContent,
                     ErrorMessage = null,
-                    RawResponse = sendApi.response
+                    RawResponse = rawBody
                 };
             }
             catch (Exception ex)
@@ -614,17 +627,16 @@ namespace FacturacionDGII.Infrastructure.Services
             }
         }
 
-        public async Task<string> CheckStatus(string token, string trackId)
+        public async Task<string> CheckStatus(string token, string trackId, int? empresaId = null)
         {
             try
             {
-                RestApi statusApi = new RestApi(_options.Endpoints.ConsultaResultado);
-                await statusApi.GetRequest(token, trackId);
-                return statusApi.response;
+                var url = $"{_options.Endpoints.ConsultaResultado}?TrackId={trackId}";
+                return await _dgiiHttp.GetStringAsync(url, bearerToken: token, acceptJson: true);
             }
             catch (Exception ex)
             {
-                _logger?.LogError(ex, "Error checking ECF status for TrackId {TrackId}: {Message}", trackId, ex.Message);
+                _logger?.LogError(ex, "Error consultando estado ECF TrackId={TrackId}: {Message}", trackId, ex.Message);
                 return null;
             }
         }
