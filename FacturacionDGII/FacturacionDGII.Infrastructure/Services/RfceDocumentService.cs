@@ -19,29 +19,26 @@ namespace FacturacionDGII.Infrastructure.Services
         private readonly IECFService _ecfService;
         private readonly IDgiiXmlSigner _xmlSigner;
         private readonly ApplicationDbContext _context;
+        private readonly IStorageService _storageService;
         private readonly ILogger<RfceDocumentService>? _logger;
-        private readonly string _basePath;
         private readonly string _sourceXmlBasePath;
 
         public RfceDocumentService(
             IECFService ecfService,
             IDgiiXmlSigner xmlSigner,
             ApplicationDbContext context,
+            IStorageService storageService,
             IOptions<DgiiOptions> options,
             ILogger<RfceDocumentService>? logger = null)
         {
             _ecfService = ecfService;
             _xmlSigner = xmlSigner;
             _context = context;
+            _storageService = storageService;
             _logger = logger;
-            _basePath = Path.IsPathRooted(options.Value.RfceStoragePath)
-                ? options.Value.RfceStoragePath
-                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.RfceStoragePath);
             _sourceXmlBasePath = Path.IsPathRooted(options.Value.StoragePath)
                 ? options.Value.StoragePath
                 : Path.Combine(Directory.GetCurrentDirectory(), options.Value.StoragePath);
-
-            Directory.CreateDirectory(_basePath);
         }
 
         public async Task<int> GenerateFromExcelAsync(string excelPath)
@@ -88,16 +85,16 @@ namespace FacturacionDGII.Infrastructure.Services
                 }
 
                 string rnc = values.GetValueOrDefault("RNCEmisor") ?? "000000000";
-                
+
                 // Resolver empresaId por RNC
                 var empresa = _context.Empresas.FirstOrDefault(e => e.Rnc == rnc && e.Activa);
                 int? empresaId = empresa?.Id;
 
                 string injectedSecurityCode = ResolveInjectedSecurityCode(values);
                 string xml = BuildRfceXml(values, injectedSecurityCode);
-                
+
                 // Firmar con el certificado de la empresa si existe
-                string signedXml = empresaId.HasValue 
+                string signedXml = empresaId.HasValue
                     ? _xmlSigner.Sign(xml, empresaId.Value)
                     : _ecfService.SignXml(xml, validateXsd: false);
                 var validation = _ecfService.ValidateAgainstXsd(signedXml, "RFCE32SIGNED");
@@ -112,8 +109,12 @@ namespace FacturacionDGII.Infrastructure.Services
 
                 string encf = values.GetValueOrDefault("ENCF") ?? values.GetValueOrDefault("eNCF") ?? "RFCE";
                 string fileName = $"{rnc}{encf}.xml";
-                string filePath = Path.Combine(_basePath, fileName);
-                await File.WriteAllTextAsync(filePath, signedXml);
+                // Nueva estructura: Empresas/{RNC}/RFCEs/filename.xml
+                string filePath = await _storageService.SaveXmlAsync(
+                    fileName,
+                    signedXml,
+                    rnc,
+                    DocumentType.RFCE);
 
                 generatedCount++;
             }
@@ -124,51 +125,65 @@ namespace FacturacionDGII.Infrastructure.Services
         public async Task<IReadOnlyList<RfceDocumentInfo>> ListAsync()
         {
             var results = new List<RfceDocumentInfo>();
-            if (!Directory.Exists(_basePath))
-            {
-                return results;
-            }
 
-            var files = Directory.EnumerateFiles(_basePath, "*.xml", SearchOption.TopDirectoryOnly)
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            // Busca en la carpeta RFCEs de cada empresa
+            var basePath = _storageService.GetFolderPath("", DocumentType.ECF); // Raíz del storage
+            // Obtiene el directorio padre (la raíz de empresas)
+            var empresaBasePath = Directory.GetParent(basePath)?.FullName ?? basePath;
+            var rncFolders = Directory.Exists(empresaBasePath)
+                ? Directory.GetDirectories(empresaBasePath)
+                : Array.Empty<string>();
 
             var sequence = 1;
-            foreach (var filePath in files)
+            foreach (var rncFolder in rncFolders)
             {
-                try
+                var rfceFolder = Path.Combine(rncFolder, "RFCEs");
+                if (!Directory.Exists(rfceFolder))
                 {
-                    var xml = await File.ReadAllTextAsync(filePath);
-                    var doc = XDocument.Parse(xml);
-                    var encabezado = doc.Root?.Element("Encabezado");
-                    var idDoc = encabezado?.Element("IdDoc");
-                    var emisor = encabezado?.Element("Emisor");
-                    var totales = encabezado?.Element("Totales");
-                    var fileInfo = new FileInfo(filePath);
-
-                    results.Add(new RfceDocumentInfo
-                    {
-                        Sequence = sequence,
-                        ENcf = CleanValue(idDoc?.Element("eNCF")?.Value) ?? string.Empty,
-                        TipoEcf = CleanValue(idDoc?.Element("TipoeCF")?.Value) ?? "32",
-                        RncEmisor = CleanValue(emisor?.Element("RNCEmisor")?.Value) ?? string.Empty,
-                        RazonSocialEmisor = CleanValue(emisor?.Element("RazonSocialEmisor")?.Value),
-                        FechaEmision = CleanValue(emisor?.Element("FechaEmision")?.Value),
-                        MontoTotal = ParseDecimal(CleanValue(totales?.Element("MontoTotal")?.Value)),
-                        FileName = fileInfo.Name,
-                        FilePath = fileInfo.FullName,
-                        CreatedAt = fileInfo.CreationTime,
-                        EmpresaId = GetEmpresaIdByRnc(CleanValue(emisor?.Element("RNCEmisor")?.Value))
-                    });
-                    sequence++;
+                    continue;
                 }
-                catch (Exception ex)
+
+                var files = Directory.EnumerateFiles(rfceFolder, "*.xml", SearchOption.TopDirectoryOnly)
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (var filePath in files)
                 {
-                    _logger?.LogWarning(ex, "Skipping unreadable RFCE file {FilePath}", filePath);
+                    try
+                    {
+                        var xml = await File.ReadAllTextAsync(filePath);
+                        var doc = XDocument.Parse(xml);
+                        var encabezado = doc.Root?.Element("Encabezado");
+                        var idDoc = encabezado?.Element("IdDoc");
+                        var emisor = encabezado?.Element("Emisor");
+                        var totales = encabezado?.Element("Totales");
+                        var fileInfo = new FileInfo(filePath);
+                        var rncEmisor = CleanValue(emisor?.Element("RNCEmisor")?.Value) ?? string.Empty;
+
+                        results.Add(new RfceDocumentInfo
+                        {
+                            Sequence = sequence,
+                            ENcf = CleanValue(idDoc?.Element("eNCF")?.Value) ?? string.Empty,
+                            TipoEcf = CleanValue(idDoc?.Element("TipoeCF")?.Value) ?? "32",
+                            RncEmisor = rncEmisor,
+                            RazonSocialEmisor = CleanValue(emisor?.Element("RazonSocialEmisor")?.Value),
+                            FechaEmision = CleanValue(emisor?.Element("FechaEmision")?.Value),
+                            MontoTotal = ParseDecimal(CleanValue(totales?.Element("MontoTotal")?.Value)),
+                            FileName = fileInfo.Name,
+                            FilePath = fileInfo.FullName,
+                            CreatedAt = fileInfo.CreationTime,
+                            EmpresaId = GetEmpresaIdByRnc(rncEmisor)
+                        });
+                        sequence++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "Skipping unreadable RFCE file {FilePath}", filePath);
+                    }
                 }
             }
 
-            return results;
+            return results.OrderBy(r => r.Sequence).ToList();
         }
 
         public async Task<RfceDocumentInfo?> GetByEncfAsync(string encf)
@@ -191,25 +206,8 @@ namespace FacturacionDGII.Infrastructure.Services
 
         public Task<int> ClearAsync()
         {
-            if (!Directory.Exists(_basePath))
-            {
-                return Task.FromResult(0);
-            }
-
-            var deletedCount = 0;
-            foreach (var filePath in Directory.EnumerateFiles(_basePath, "*.xml", SearchOption.TopDirectoryOnly))
-            {
-                try
-                {
-                    File.Delete(filePath);
-                    deletedCount++;
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogWarning(ex, "Could not delete RFCE file {FilePath}", filePath);
-                }
-            }
-
+            // Limpia todos los archivos RFCE a través del IStorageService
+            var deletedCount = _storageService.ClearXmlFilesAsync().Result;
             return Task.FromResult(deletedCount);
         }
 
@@ -313,6 +311,21 @@ namespace FacturacionDGII.Infrastructure.Services
             string? rnc = CleanValue(values.GetValueOrDefault("RNCEmisor"));
             if (!string.IsNullOrWhiteSpace(rnc))
             {
+                // Nueva estructura: Empresas/{RNC}/ECFs/Signed/
+                string signedPath = Path.Combine(_sourceXmlBasePath, rnc, "ECFs", "Signed", $"{rnc}{encf}.xml");
+                if (File.Exists(signedPath))
+                {
+                    return signedPath;
+                }
+
+                // Estructura intermedia: Empresas/{RNC}/ECFs/
+                string generatedPath = Path.Combine(_sourceXmlBasePath, rnc, "ECFs", "Generated", $"{rnc}{encf}.xml");
+                if (File.Exists(generatedPath))
+                {
+                    return generatedPath;
+                }
+
+                // Fallback a estructura plana legacy
                 string exactPath = Path.Combine(_sourceXmlBasePath, $"{rnc}{encf}.xml");
                 if (File.Exists(exactPath))
                 {
@@ -320,7 +333,8 @@ namespace FacturacionDGII.Infrastructure.Services
                 }
             }
 
-            return Directory.EnumerateFiles(_sourceXmlBasePath, $"*{encf}.xml", SearchOption.TopDirectoryOnly)
+            // Search recursively for the file
+            return Directory.EnumerateFiles(_sourceXmlBasePath, $"*{encf}.xml", SearchOption.AllDirectories)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .FirstOrDefault();
         }

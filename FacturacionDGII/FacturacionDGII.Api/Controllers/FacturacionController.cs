@@ -396,7 +396,7 @@ namespace FacturacionDGII.Api.Controllers
         {
             // 1. Generate XML (native)
             string xmlContent = _ecfService.GenerateXml(ecf);
-            
+
             // Format: RNC + eNCF (Example: 130252181E310000000001.xml)
             string fileName = $"{GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
 
@@ -408,8 +408,13 @@ namespace FacturacionDGII.Api.Controllers
                 throw new InvalidOperationException(response?.ErrorMessage ?? "DGII error or signing failed. Review server logs.");
             }
 
-            // 3. Save to Storage
-            string filePath = await _storageService.SaveXmlAsync(fileName, response.SignedXml);
+            // 3. Save to Storage (organized by RNC and Document Type)
+            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+            string filePath = await _storageService.SaveXmlAsync(
+                fileName,
+                response.SignedXml,
+                rncEmisor,
+                DocumentType.ECF_Signed);
 
             // 4. Persistence
             var doc = new EcfDocument
@@ -709,7 +714,11 @@ namespace FacturacionDGII.Api.Controllers
 
             var content = await System.IO.File.ReadAllTextAsync(doc.FilePath);
             var normalizedXml = NormalizeStoredXml(content);
-            var regeneratedPath = await _storageService.SaveXmlAsync(doc.FileName ?? $"{doc.RncEmisor}{doc.NCF}.xml", normalizedXml);
+            var regeneratedPath = await _storageService.SaveXmlAsync(
+                doc.FileName ?? $"{doc.RncEmisor}{doc.NCF}.xml",
+                normalizedXml,
+                doc.RncEmisor,
+                DocumentType.ECF_Signed);
 
             doc.FilePath = regeneratedPath;
             doc.CreatedAt = DateTime.UtcNow;
@@ -728,12 +737,19 @@ namespace FacturacionDGII.Api.Controllers
         {
             string unsignedXml = _ecfService.GenerateXml(ecf);
             // Si hay empresaId, firmar con ese certificado específicamente
-            string signedXml = empresaId.HasValue 
+            string signedXml = empresaId.HasValue
                 ? _xmlSigner.Sign(unsignedXml, empresaId.Value)
                 : _ecfService.SignXml(unsignedXml);
 
-            string fileName = $"{GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor")}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
-            string filePath = await _storageService.SaveXmlAsync(fileName, signedXml);
+            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+            string fileName = $"{rncEmisor}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
+
+            // Nueva estructura: Empresas/{RNC}/ECFs/Signed/
+            string filePath = await _storageService.SaveXmlAsync(
+                fileName,
+                signedXml,
+                rncEmisor,
+                DocumentType.ECF_Signed);
 
             var doc = new EcfDocument
             {
@@ -786,7 +802,12 @@ namespace FacturacionDGII.Api.Controllers
             string xmlContent = NormalizeStoredXml(storedXml, doc.EmpresaId);
             if (!string.Equals(storedXml, xmlContent, StringComparison.Ordinal))
             {
-                doc.FilePath = await _storageService.SaveXmlAsync(doc.FileName!, xmlContent);
+                // Re-guardar en la nueva estructura
+                doc.FilePath = await _storageService.SaveXmlAsync(
+                    doc.FileName!,
+                    xmlContent,
+                    doc.RncEmisor,
+                    DocumentType.ECF_Signed);
             }
 
             var response = await _ecfService.SignAndSend(xmlContent, doc.FileName!, doc.EmpresaId);

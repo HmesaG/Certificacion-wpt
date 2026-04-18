@@ -24,50 +24,86 @@
         </aside>
 
         <main class="main-content">
+            <header class="unified-header">
+                <div class="header-main">
+                    <div class="header-titles">
+                        <span class="eyebrow">Flujo Comercial</span>
+                        <h1>Aprobaciones ACECF</h1>
+                        <p>Gestión centralizada para la generación y envío de aprobaciones comerciales.</p>
+                    </div>
+                </div>
+            </header>
 
-
-            <div class="actions mt-8">
-                <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
-                    <span class="icon" aria-hidden="true">&#128194;</span> Cargar Excel
-                </button>
-                <input type="file" id="fileInput" accept=".xlsx" onchange="uploadFile(this)" style="display:none">
+            <div class="action-bar animate-in" style="animation-delay: 0.1s">
+                <div class="action-bar-group">
+                    <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
+                        <span class="icon" aria-hidden="true">&#128194;</span> Cargar Excel
+                    </button>
+                    <input type="file" id="fileInput" accept=".xlsx" onchange="uploadFile(this)" style="display:none">
+                    
+                    <button class="btn btn-outline" onclick="loadDocuments()">
+                        <span class="icon" aria-hidden="true">&#8635;</span> Actualizar
+                    </button>
+                </div>
                 
-                <button class="btn btn-outline" onclick="loadDocuments()">
-                    <span class="icon" aria-hidden="true">&#8635;</span> Actualizar
-                </button>
-                <button class="btn btn-outline btn-outline-primary" onclick="signAll()">
-                    <span class="icon" aria-hidden="true">&#9998;</span> Firmar Todos
-                </button>
-                <button class="btn btn-outline btn-outline-success" onclick="sendAll()">
-                    <span class="icon" aria-hidden="true">&#8594;</span> Enviar Todos
-                </button>
-                <button class="btn btn-outline" onclick="resendRejected()">
-                    <span class="icon" aria-hidden="true">&#8634;</span> Reenviar Rechazados
-                </button>
-                <button class="btn btn-outline btn-outline-danger" onclick="clearAll()">
-                    <span class="icon" aria-hidden="true">&times;</span> Limpiar ACECF
-                </button>
-                <span id="loadingText" class="loading">Procesando...</span>
+                <div class="action-bar-group">
+                    <button class="btn btn-outline btn-outline-primary" onclick="signAll()">
+                        <span class="icon" aria-hidden="true">&#9998;</span> Firmar Todos
+                    </button>
+                    <button class="btn btn-outline btn-outline-success" onclick="sendAll()">
+                        <span class="icon" aria-hidden="true">&#8594;</span> Enviar Todos
+                    </button>
+                    <button class="btn btn-outline" onclick="resendRejected()">
+                        <span class="icon" aria-hidden="true">&#8634;</span> Reenviar Rechazados
+                    </button>
+                </div>
+
+                <div class="ml-auto">
+                    <button class="btn btn-outline btn-outline-danger" onclick="clearAll()">
+                        <span class="icon" aria-hidden="true">&times;</span> Limpiar ACECF
+                    </button>
+                    <span id="loadingText" class="loading">Procesando...</span>
+                </div>
             </div>
 
             <div id="noticeBar" class="notice my-4" style="display:none"></div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-                <div class="card p-4">
-                    <span class="stat-label">Total</span>
-                    <div class="text-3xl font-bold" id="statTotal">0</div>
+                <div class="card p-5 animate-in" style="animation-delay: 0.2s">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="stat-label">Total</span>
+                        <div class="p-2 rounded-lg bg-primary-muted text-primary-default">
+                            <span class="icon-sm">&#128203;</span>
+                        </div>
+                    </div>
+                    <div class="text-3xl font-bold font-mono" id="statTotal">0</div>
                 </div>
-                <div class="card p-4">
-                    <span class="stat-label">Firmados</span>
-                    <div class="text-3xl font-bold" id="statSigned">0</div>
+                <div class="card p-5 animate-in" style="animation-delay: 0.3s">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="stat-label">Firmados</span>
+                        <div class="p-2 rounded-lg bg-info-muted text-info-default">
+                            <span class="icon-sm">&#9998;</span>
+                        </div>
+                    </div>
+                    <div class="text-3xl font-bold font-mono" id="statSigned">0</div>
                 </div>
-                <div class="card p-4">
-                    <span class="stat-label">Aceptados</span>
-                    <div class="text-3xl font-bold text-success" id="statAccepted">0</div>
+                <div class="card p-5 animate-in" style="animation-delay: 0.4s">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="stat-label text-success">Aceptados</span>
+                        <div class="p-2 rounded-lg bg-success-muted text-success-default">
+                            <span class="icon-sm">&#9989;</span>
+                        </div>
+                    </div>
+                    <div class="text-3xl font-bold font-mono text-success" id="statAccepted">0</div>
                 </div>
-                <div class="card p-4">
-                    <span class="stat-label">Rechazados</span>
-                    <div class="text-3xl font-bold text-danger" id="statRejected">0</div>
+                <div class="card p-5 animate-in" style="animation-delay: 0.5s">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="stat-label text-danger">Rechazados</span>
+                        <div class="p-2 rounded-lg bg-danger-muted text-danger-default">
+                            <span class="icon-sm">&#10060;</span>
+                        </div>
+                    </div>
+                    <div class="text-3xl font-bold font-mono text-danger" id="statRejected">0</div>
                 </div>
             </div>
 

@@ -203,7 +203,15 @@
         </aside>
 
         <main class="main-content">
-
+            <header class="unified-header">
+                <div class="header-main">
+                    <div class="header-titles">
+                        <span class="eyebrow">Certificación</span>
+                        <h1>Simulación de Metas</h1>
+                        <p>Verifique el cumplimiento de requisitos DGII antes de la certificación formal.</p>
+                    </div>
+                </div>
+            </header>
 
             <div class="tab-bar">
                 <button class="tab-btn active" onclick="switchTab('tab-live', this)">Simulación Viva</button>
@@ -216,28 +224,41 @@
             <!-- ═══════════════════ SIMULACIÓN VIVA (ECF) ═══════════════════ -->
             <div id="tab-live" class="tab-panel active">
                 <div class="section-title">
-                    <h2>Panel de Simulación Viva — e-CF</h2>
-                    <span class="table-meta">Comprobantes electrónicos listados desde la base de datos de simulación</span>
-                    <div style="margin-left: auto; display:flex; gap: 8px;">
-                        <button class="btn btn-outline" style="border-color:#ef4444; color:#ef4444;" onclick="limpiarSimulaciones()">
+                    <div>
+                        <h2>Panel de Simulación Viva — e-CF</h2>
+                        <span class="table-meta">Comprobantes electrónicos listados desde la base de datos de simulación</span>
+                    </div>
+                </div>
+
+                <div class="action-bar animate-in" style="animation-delay: 0.1s">
+                    <div class="action-bar-group">
+                        <button class="btn btn-outline btn-outline-danger" onclick="limpiarSimulaciones()">
                             Limpiar Simulaciones
                         </button>
-                        <div style="display:flex; align-items:center; gap:4px; border:1px solid #10b981; border-radius:8px; padding:2px 6px; background:rgba(16,185,129,0.05);">
-                            <span style="font-size:0.7rem; color:#10b981; font-weight:700;">Incremento:</span>
-                            <input type="number" id="inputIncrementoENCF" value="13" min="1" step="1"
-                                style="width:50px; background:transparent; border:none; color:#10b981; font-weight:700; outline:none; text-align:center;">
-                            <button class="btn btn-outline btn-small" style="border:none; color:#10b981; padding:4px 8px;" onclick="aumentarENCFExcel()">
+                    </div>
+
+                    <div class="action-bar-group">
+                        <div class="control-group">
+                            <span class="control-label">Incremento</span>
+                            <input type="number" id="inputIncrementoENCF" value="13" min="1" step="1" class="control-input">
+                            <button class="btn btn-small" style="background: var(--color-success-muted); color: var(--color-success-default); border: none; font-weight: 700; margin: 2px;" onclick="aumentarENCFExcel()">
                                 Aplicar
                             </button>
                         </div>
-                        <button class="btn btn-outline" style="border-color:#34d399; color:#34d399;" onclick="abrirExcel()">
-                            Abrir Excel
+                    </div>
+
+                    <div class="action-bar-group">
+                        <button class="btn btn-outline btn-outline-success" onclick="abrirExcel()">
+                            <span class="icon" aria-hidden="true">&#128194;</span> Abrir Excel
                         </button>
-                        <button class="btn btn-outline" style="border-color:#eab308; color:#eab308;" onclick="regenerarSimulacion()">
-                            Regenerar Simulación Completa
+                        <button class="btn btn-outline btn-outline-warning" onclick="regenerarSimulacion()">
+                            <span class="icon" aria-hidden="true">&#9881;</span> Regenerar Simulación
                         </button>
+                    </div>
+
+                    <div class="ml-auto">
                         <button class="btn btn-primary" onclick="loadLiveDocuments(true)">
-                            ↻ Actualizar Lista
+                            <span class="icon" aria-hidden="true">&#8635;</span> Actualizar Lista
                         </button>
                     </div>
                 </div>

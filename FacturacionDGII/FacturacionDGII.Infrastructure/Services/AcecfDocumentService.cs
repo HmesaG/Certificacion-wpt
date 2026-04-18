@@ -30,32 +30,25 @@ namespace FacturacionDGII.Infrastructure.Services
         };
 
         private readonly IECFService _ecfService;
+        private readonly IStorageService _storageService;
         private readonly ILogger<AcecfDocumentService>? _logger;
-        private readonly string _basePath;
-        private readonly string _unsignedPath;
-        private readonly string _signedPath;
         private readonly string _indexPath;
         private readonly object _lock = new();
 
         public AcecfDocumentService(
             IECFService ecfService,
+            IStorageService storageService,
             IOptions<DgiiOptions> options,
             ILogger<AcecfDocumentService>? logger = null)
         {
             _ecfService = ecfService;
+            _storageService = storageService;
             _logger = logger;
-            _basePath = Path.IsPathRooted(options.Value.AcecfStoragePath)
-                ? options.Value.AcecfStoragePath
-                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.AcecfStoragePath);
-            _unsignedPath = Path.Combine(_basePath, "Unsigned");
-            _signedPath = Path.IsPathRooted(options.Value.AcecfSignedStoragePath)
-                ? options.Value.AcecfSignedStoragePath
-                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.AcecfSignedStoragePath);
-            _indexPath = Path.Combine(_basePath, "acecf-index.json");
-
-            Directory.CreateDirectory(_basePath);
-            Directory.CreateDirectory(_unsignedPath);
-            Directory.CreateDirectory(_signedPath);
+            // El índice se guarda en la raíz de StoragePath
+            var basePath = Path.IsPathRooted(options.Value.StoragePath)
+                ? options.Value.StoragePath
+                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.StoragePath);
+            _indexPath = Path.Combine(basePath, "acecf-index.json");
         }
 
         public async Task<int> GenerateFromExcelAsync(string excelPath)
@@ -100,7 +93,13 @@ namespace FacturacionDGII.Infrastructure.Services
                 var validation = _ecfService.ValidateAgainstXsd(xml, "ACECF");
 
                 doc.FileName = BuildFileName(doc);
-                doc.FilePath = Path.Combine(_unsignedPath, doc.FileName);
+                // Nueva estructura: Empresas/{RNC}/ACECFs/Unsigned/filename.xml
+                doc.FilePath = await _storageService.SaveXmlAsync(
+                    doc.FileName,
+                    xml,
+                    doc.RncEmisor,
+                    DocumentType.ACECF);
+
                 doc.Status = "Generado";
                 doc.Message = validation.IsValid
                     ? "XML generado correctamente."
@@ -108,7 +107,6 @@ namespace FacturacionDGII.Infrastructure.Services
                 doc.CreatedAt = DateTime.UtcNow;
                 doc.UpdatedAt = DateTime.UtcNow;
 
-                await File.WriteAllTextAsync(doc.FilePath, xml);
                 docs.Add(doc);
                 sequence++;
             }
@@ -205,8 +203,12 @@ namespace FacturacionDGII.Infrastructure.Services
             }
 
             doc.SignedFileName = doc.FileName;
-            doc.SignedFilePath = Path.Combine(_signedPath, doc.SignedFileName);
-            await File.WriteAllTextAsync(doc.SignedFilePath, signedXml);
+            // Nueva estructura: Empresas/{RNC}/ACECFs/Signed/filename.xml
+            doc.SignedFilePath = await _storageService.SaveXmlAsync(
+                doc.SignedFileName,
+                signedXml,
+                doc.RncEmisor,
+                DocumentType.ACECF_Signed);
 
             doc.Status = "Firmado";
             doc.Message = "XML firmado correctamente.";
@@ -217,10 +219,8 @@ namespace FacturacionDGII.Infrastructure.Services
 
         public Task<int> ClearAsync()
         {
-            int deleted = 0;
-
-            deleted += DeleteXmlFiles(_unsignedPath);
-            deleted += DeleteXmlFiles(_signedPath);
+            // Limpia todos los archivos ACECF a través del IStorageService
+            int deleted = _storageService.ClearXmlFilesAsync().Result;
 
             lock (_lock)
             {
@@ -374,7 +374,8 @@ namespace FacturacionDGII.Infrastructure.Services
             }
 
             int deleted = 0;
-            foreach (var file in Directory.EnumerateFiles(path, "*.xml", SearchOption.TopDirectoryOnly))
+            // Search recursively in RNC subfolders
+            foreach (var file in Directory.EnumerateFiles(path, "*.xml", SearchOption.AllDirectories))
             {
                 try
                 {
