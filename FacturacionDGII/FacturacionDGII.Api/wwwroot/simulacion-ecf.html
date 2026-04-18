@@ -280,8 +280,9 @@
                     </button>
                 </div>
 
-                <div class="card" style="border-radius:0 0 12px 12px;border-top:none;margin-top:0;">
-                    <table>
+                <div class="card" style="border-radius:0 0 12px 12px;border-top:none;margin-top:0; padding: 0;">
+                    <div style="overflow-x: auto; width: 100%;">
+                        <table>
                         <thead>
                             <tr>
                                 <th class="col-check"></th>
@@ -291,13 +292,14 @@
                                 <th>Estado</th>
                                 <th>Monto</th>
                                 <th>DGII Status</th>
-                                <th style="width: 200px;">Control Viva</th>
+                                <th style="width: 280px; text-align: center;">Control Viva</th>
                             </tr>
                         </thead>
                         <tbody id="liveDocList">
                             <!-- JS populate -->
                         </tbody>
-                    </table>
+                        </table>
+                    </div>
                     <div id="liveEmptyState" class="empty-state">No hay documentos ECF listos para simulación.</div>
                 </div>
             </div>
@@ -331,8 +333,9 @@
                     </div>
                 </div>
 
-                <div class="card" style="border-radius:0 0 12px 12px; border-top: none; margin-top:0;">
-                    <table>
+                <div class="card" style="border-radius:0 0 12px 12px; border-top: none; margin-top:0; padding: 0;">
+                    <div style="overflow-x: auto; width: 100%;">
+                        <table>
                         <thead>
                             <tr>
                                 <th class="col-check">
@@ -344,13 +347,14 @@
                                 <th>Monto Total</th>
                                 <th>Estado</th>
                                 <th>Mensaje DGII</th>
-                                <th>Acciones</th>
+                                <th style="min-width: 150px;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="rfceSimList">
                             <!-- JS populate -->
                         </tbody>
-                    </table>
+                        </table>
+                    </div>
                     <div id="rfceSimEmptyState" class="empty-state">No hay RFCE simulados disponibles.</div>
                 </div>
             </div>
@@ -361,8 +365,9 @@
                     <h2>Historial de Envíos</h2>
                     <span class="table-meta">Últimos 50 movimientos registrados en la etapa de simulación</span>
                 </div>
-                <div class="card">
-                    <table>
+                <div class="card" style="padding: 0;">
+                    <div style="overflow-x: auto; width: 100%;">
+                        <table>
                         <thead>
                             <tr>
                                 <th>#</th>
@@ -376,7 +381,8 @@
                         <tbody id="historyList">
                             <!-- JS populate -->
                         </tbody>
-                    </table>
+                        </table>
+                    </div>
                     <div id="historyEmptyState" class="empty-state">No hay registros de envío recientes.</div>
                 </div>
             </div>
@@ -649,8 +655,8 @@
                     <td><span class="status-badge status-${(doc.status || 'Local').replace(/\s/g, '-')}">${doc.status || 'Local'}</span></td>
                     <td style="${isLow ? 'color:#f87171;font-weight:700;' : ''}">${(parseFloat(doc.montoTotal) || 0).toLocaleString('es-DO', {minimumFractionDigits:2})}</td>
                     <td class="text-sm text-muted">${doc.mensajeDGII || '-'}</td>
-                    <td>
-                        <div class="flex gap-2">
+                    <td style="text-align: center;">
+                        <div class="flex gap-2" style="justify-content: center; min-width: max-content;">
                             <button class="btn btn-primary btn-small" onclick="simulateSend(${doc.id}, false)">
                                 Simular Envío
                             </button>

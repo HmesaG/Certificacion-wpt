@@ -54,16 +54,22 @@
         </aside>
 
         <main class="main-content">
-            <div id="main-portal-content">
+            <header class="unified-header">
+        <div class="header-main">
+            <div class="header-titles">
+                <span class="eyebrow">Portal Principal</span>
+                <h1>Certificación DGII</h1>
+                <p>Gestión de Comprobantes Fiscales Electrónicos y Aprobaciones Comerciales.</p>
+            </div>
+        </div>
+    </header>
 
-
-                <!-- Sub-tabs navigation -->
-                <div class="sub-tabs">
-                    <button class="sub-tab active" onclick="switchSubTab('ecf')" data-subtab="ecf">e-CF</button>
-                    <button class="sub-tab" onclick="switchSubTab('rfce')" data-subtab="rfce">Resumen RFCE</button>
-                    <button class="sub-tab" onclick="switchSubTab('historial')" data-subtab="historial">Historial</button>
-                    <button class="sub-tab" onclick="switchSubTab('instructivo')" data-subtab="instructivo">Instructivo</button>
-                </div>
+    <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchSubTab('ecf', this)" data-subtab="ecf">e-CF</button>
+        <button class="tab-btn" onclick="switchSubTab('rfce', this)" data-subtab="rfce">Resumen RFCE</button>
+        <button class="tab-btn" onclick="switchSubTab('historial', this)" data-subtab="historial">Historial</button>
+        <button class="tab-btn" onclick="switchSubTab('instructivo', this)" data-subtab="instructivo">Instructivo</button>
+    </div>
 
                 <!-- Panel e-CF -->
                 <div id="subtab-ecf" class="tab-panel active">
