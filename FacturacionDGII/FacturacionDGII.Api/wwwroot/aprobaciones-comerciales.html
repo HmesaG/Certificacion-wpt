@@ -5,10 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="/logo-app.png" type="image/png">
-    <title>Aprobaciones Comerciales - Antigravity</title>
+    <title>Aprobaciones Comerciales - Antigravity DGII</title>
+    <meta name="description" content="Gestión centralizada de Aprobaciones Comerciales ACECF para el flujo de certificación DGII.">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/design-system.css">
     <link rel="stylesheet" href="/portal-styles.css">
     <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
     <style>
         .loading { display: none; margin-left: 1rem; color: var(--primary); font-weight: 600; }
         .btn-tab.active { background: var(--primary); color: white; }
@@ -16,44 +19,16 @@
 </head>
 <body data-portal-page="aprobaciones">
     <div class="app-layout">
-        <aside class="sidebar" aria-label="Navegaci&#243;n principal">
-            <div class="sidebar-header">
-                <div class="sidebar-title">Navegaci&#243;n</div>
-            </div>
-            <nav class="nav-links">
-                <a class="nav-link" href="/">
-                    <strong>Pruebas de Datos e-CF</strong>
-                    <span>Panel principal de carga y env&#237;o</span>
-                </a>
-                <a class="nav-link active" href="/aprobaciones-comerciales.html">
-                    <strong>Aprobaciones Comerciales</strong>
-                    <span>Gesti&#243;n del flujo ACECF</span>
-                </a>
-                <a class="nav-link" href="/simulacion-ecf.html">
-                    <strong>Simulaci&#243;n</strong>
-                    <span>Seguimiento de metas paso 4</span>
-                </a>
-                <a class="nav-link" href="/empresas.html">
-                    <strong>Empresas</strong>
-                    <span>Gestión de Emisores Multi-Tenant</span>
-                </a>
-                <a class="nav-link" href="/instructivo-operativo.html">
-                    <strong>Instructivo</strong>
-                    <span>Gu&#237;a operativa y soporte</span>
-                </a>
-            </nav>
+        <aside class="sidebar" aria-label="Navegación principal">
+            <!-- Sidebar is handled by portal-navigation.js -->
         </aside>
 
         <main class="main-content">
-            <header>
-                <div class="eyebrow">Flujo ACECF</div>
-                <h1>Aprobaciones Comerciales</h1>
-                <p>Gesti&#243;n centralizada para la generaci&#243;n, firma y env&#237;o de documentos ACECF.</p>
-            </header>
+
 
             <div class="actions mt-8">
                 <button class="btn btn-outline" onclick="document.getElementById('fileInput').click()">
-                    <span class="icon" aria-hidden="true">+</span> Cargar Excel
+                    <span class="icon" aria-hidden="true">&#128194;</span> Cargar Excel
                 </button>
                 <input type="file" id="fileInput" accept=".xlsx" onchange="uploadFile(this)" style="display:none">
                 
@@ -94,11 +69,6 @@
                     <span class="stat-label">Rechazados</span>
                     <div class="text-3xl font-bold text-danger" id="statRejected">0</div>
                 </div>
-            </div>
-
-            <div class="flex gap-2 mb-6">
-                <button class="btn btn-small btn-tab active" onclick="switchPanel('panelDocs', this)">Documentos</button>
-                <button class="btn btn-small btn-tab" onclick="switchPanel('panelLogs', this)">Log de env&#237;os</button>
             </div>
 
             <section id="panelDocs" class="panel tab-panel">

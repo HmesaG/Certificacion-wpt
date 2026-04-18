@@ -3,59 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Instructivo Operativo - Antigravity</title>
+    <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="/logo-app.png" type="image/png">
+    <title>Instructivo Operativo - Antigravity</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/design-system.css">
     <link rel="stylesheet" href="/portal-styles.css">
     <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
 </head>
 <body data-portal-page="instructivo">
     <div class="app-layout">
-        <aside class="sidebar" aria-label="Navegaci&#243;n principal">
-            <div class="sidebar-header">
-                <div class="sidebar-title">Navegaci&#243;n</div>
-            </div>
-            <nav class="nav-links">
-                <a class="nav-link" href="/">
-                    <strong>Pruebas de Datos e-CF</strong>
-                    <span>Panel principal de carga y env&#237;o</span>
-                </a>
-                <a class="nav-link" href="/aprobaciones-comerciales.html">
-                    <strong>Aprobaciones Comerciales</strong>
-                    <span>Gesti&#243;n del flujo ACECF</span>
-                </a>
-                <a class="nav-link" href="/simulacion-ecf.html">
-                    <strong>Simulaci&#243;n</strong>
-                    <span>Seguimiento de metas paso 4</span>
-                </a>
-                <a class="nav-link active" href="/instructivo-operativo.html">
-                    <strong>Instructivo</strong>
-                    <span>Gu&#237;a operativa y soporte</span>
-                </a>
-            </nav>
+        <aside class="sidebar" aria-label="Navegación principal">
+            <!-- Sidebar is handled by portal-navigation.js -->
         </aside>
 
         <main class="main-content">
-            <header>
-                <div class="eyebrow">Soporte y Gu&#237;a</div>
-                <h1>Instructivo Operativo</h1>
-                <p>Orden cr&#237;tico para el env&#237;o de ECF y RFCE durante la certificaci&#243;n.</p>
-            </header>
 
-            <section class="card p-6 mb-8">
+            <section class="card p-6 mb-8 mt-8">
                 <h2 class="text-xl mb-4">Punto de Partida Obligatorio</h2>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="p-4 rounded-lg info-panel">
-                        <h4 class="font-bold mb-2 text-primary">Generaci&#243;n total</h4>
-                        <p class="text-sm text-muted">Antes de iniciar el env&#237;o, deben estar generados todos los XML de las secciones ECF y RFCE.</p>
+                        <h4 class="font-bold mb-2 text-primary">Generación total</h4>
+                        <p class="text-sm text-muted">Antes de iniciar el envío, deben estar generados todos los XML de las secciones ECF y RFCE.</p>
                     </div>
                     <div class="p-4 rounded-lg info-panel">
                         <h4 class="font-bold mb-2 text-primary">Misma Plataforma</h4>
-                        <p class="text-sm text-muted">El env&#237;o de los primeros ECF y los RFCE se realiza desde esta misma interfaz centralizada.</p>
+                        <p class="text-sm text-muted">El envío de los primeros ECF y los RFCE se realiza desde esta misma interfaz centralizada.</p>
                     </div>
                     <div class="p-4 rounded-lg info-panel">
                         <h4 class="font-bold mb-2 text-primary">Cierre Manual</h4>
-                        <p class="text-sm text-muted">Los comprobantes cr&#237;ticos (E32 fin de serie) se dejan para el final del proceso operativo.</p>
+                        <p class="text-sm text-muted">Los comprobantes críticos (E32 fin de serie) se dejan para el final del proceso operativo.</p>
                     </div>
                 </div>
             </section>
@@ -70,10 +48,10 @@
                     <div class="step-badge">1</div>
                     <div>
                         <h3 class="text-lg font-bold mb-2">Generar todos los documentos</h3>
-                        <p class="text-muted mb-4">Completa la carga del Excel y la generaci&#243;n de XML en ambas secciones (ECF y RFCE) antes de realizar el primer env&#237;o a DGII.</p>
+                        <p class="text-muted mb-4">Completa la carga del Excel y la generación de XML en ambas secciones (ECF y RFCE) antes de realizar el primer envío a DGII.</p>
                         <div class="flex gap-4">
-                            <span class="status-badge status-success">Verificaci&#243;n ECF</span>
-                            <span class="status-badge status-success">Verificaci&#243;n RFCE</span>
+                            <span class="status-badge status-success">Verificación ECF</span>
+                            <span class="status-badge status-success">Verificación RFCE</span>
                         </div>
                     </div>
                 </article>
@@ -82,9 +60,9 @@
                     <div class="step-badge">2</div>
                     <div>
                         <h3 class="text-lg font-bold mb-2">Enviar los 21 primeros ECF</h3>
-                        <p class="text-muted mb-4">Inicia el env&#237;o por el panel principal seleccionando los primeros 21 comprobantes. Este paso valida la conexi&#243;n base.</p>
+                        <p class="text-muted mb-4">Inicia el envío por el panel principal seleccionando los primeros 21 comprobantes. Este paso valida la conexión base.</p>
                         <ul class="text-sm text-muted list-disc pl-5 space-y-1">
-                            <li>Usa el bot&#243;n "Enviar seleccionados"</li>
+                            <li>Usa el botón "Enviar seleccionados"</li>
                             <li>No mezclar con los comprobantes E32 de cierre</li>
                         </ul>
                     </div>
@@ -94,15 +72,15 @@
                     <div class="step-badge">3</div>
                     <div>
                         <h3 class="text-lg font-bold mb-2">Enviar RFCE consolidado</h3>
-                        <p class="text-muted mb-4">Procede a la pesta&#241;a RFCE y utiliza el bot&#243;n "Enviar todos los RFCE". Esto procesa los consumos menores.</p>
-                        <span class="status-badge status-info">Proceso autom&#225;tico</span>
+                        <p class="text-muted mb-4">Procede a la pestaña RFCE y utiliza el botón "Enviar todos los RFCE". Esto procesa los consumos menores.</p>
+                        <span class="status-badge status-info">Proceso automático</span>
                     </div>
                 </article>
 
                 <article class="stat-card step-card">
                     <div class="step-badge">4</div>
                     <div>
-                        <h3 class="text-lg font-bold mb-2">Finalizar con E32 cr&#237;ticos</h3>
+                        <h3 class="text-lg font-bold mb-2">Finalizar con E32 críticos</h3>
                         <p class="text-muted mb-4">El paso final es enviar manualmente los comprobantes de cierre de serie:</p>
                         <div class="flex gap-2 flex-wrap mt-2">
                             <code>E320000000011</code>
@@ -115,7 +93,7 @@
             </div>
 
             <div class="notice warning mt-8">
-                <strong>Importante:</strong> No alteres este orden para prevenir bloqueos de secuencia en el ambiente de certificaci&#243;n de la DGII.
+                <strong>Importante:</strong> No alteres este orden para prevenir bloqueos de secuencia en el ambiente de certificación de la DGII.
             </div>
         </main>
     </div>

@@ -20,8 +20,8 @@ namespace FacturacionDGII.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
-        public class EmpresasController : ControllerBase
-        {
+    public class EmpresasController : ControllerBase
+    {
             private readonly ApplicationDbContext _db;
             private readonly ILogger<EmpresasController> _logger;
             private readonly string _companyDataRoot;
@@ -49,20 +49,21 @@ namespace FacturacionDGII.Api.Controllers
         {
             var empresas = await _db.Empresas
                 .OrderBy(e => e.RazonSocial)
-                .Select(e => new
-                {
-                    e.Id,
-                    e.Rnc,
-                    e.RazonSocial,
-                    e.Ambiente,
-                    e.Activa,
-                    TieneCertificado = !string.IsNullOrEmpty(e.CertificatePath) && System.IO.File.Exists(e.CertificatePath),
-                    CertificatePath = GetRelativeCertificatePath(e),
-                    StorageFolder = GetRelativeCompanyFolder(e)
-                })
                 .ToListAsync();
 
-            return Ok(empresas);
+            var result = empresas.Select(e => new
+            {
+                e.Id,
+                e.Rnc,
+                e.RazonSocial,
+                e.Ambiente,
+                e.Activa,
+                TieneCertificado = !string.IsNullOrEmpty(e.CertificatePath) && System.IO.File.Exists(e.CertificatePath),
+                CertificatePath = GetRelativeCertificatePath(e),
+                StorageFolder = GetRelativeCompanyFolder(e)
+            }).ToList();
+
+            return Ok(result);
         }
 
         // GET /api/empresas/{id}
@@ -198,19 +199,32 @@ namespace FacturacionDGII.Api.Controllers
             }
         }
 
+        // GET /api/empresas/lookup-rnc?rnc=xxx
+        [HttpGet("lookup-rnc")]
+        public async Task<IActionResult> LookupRnc([FromQuery] string rnc)
+        {
+            if (string.IsNullOrWhiteSpace(rnc))
+                return BadRequest(new { error = "Debe indicar un RNC." });
+            return await LookupRncInternal(rnc.Trim());
+        }
+
         // POST /api/empresas/lookup-rnc
         [HttpPost("lookup-rnc")]
-        public async Task<IActionResult> LookupRnc([FromBody] EmpresaLookupRequest req)
+        public async Task<IActionResult> LookupRncPost([FromBody] EmpresaLookupRequest req)
         {
-            if (string.IsNullOrWhiteSpace(req.Rnc))
+            if (string.IsNullOrWhiteSpace(req?.Rnc))
                 return BadRequest(new { error = "Debe indicar un RNC." });
+            return await LookupRncInternal(req.Rnc.Trim());
+        }
 
+        private async Task<IActionResult> LookupRncInternal(string rnc)
+        {
             var endpoint = _configuration["WptLookup:RncEndpoint"];
             if (string.IsNullOrWhiteSpace(endpoint))
                 return StatusCode(500, new { error = "No se ha configurado el endpoint de consulta WPT." });
 
             var client = _httpClientFactory.CreateClient("DgiiClient");
-            var payload = JsonSerializer.Serialize(new { RNC = req.Rnc.Trim() });
+            var payload = JsonSerializer.Serialize(new { RNC = rnc });
             using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
             request.Headers.Accept.ParseAdd("application/json");
             request.Content = new StringContent(payload, Encoding.UTF8, "application/json");
@@ -229,7 +243,7 @@ namespace FacturacionDGII.Api.Controllers
                 var parsed = ParseLookupResponse(rawBody);
                 return Ok(new
                 {
-                    rnc = req.Rnc.Trim(),
+                    rnc = rnc,
                     razonSocial = parsed.RazonSocial,
                     nombreComercial = parsed.NombreComercial,
                     raw = parsed.Raw
@@ -237,23 +251,15 @@ namespace FacturacionDGII.Api.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error consultando RNC {Rnc} en WPT.", req.Rnc);
+                _logger.LogError(ex, "Error consultando RNC {Rnc} en WPT.", rnc);
                 return StatusCode(502, new { error = "Error consultando el servicio WPT.", detail = ex.Message });
             }
         }
 
         private string GetCompanyDirectory(Empresa empresa)
         {
-            var safeName = string.Join("_", (empresa.RazonSocial ?? string.Empty)
-                .Where(ch => !Path.GetInvalidFileNameChars().Contains(ch)))
-                .Trim();
-
-            if (string.IsNullOrWhiteSpace(safeName))
-            {
-                safeName = empresa.Rnc;
-            }
-
-            var folderName = $"{empresa.Rnc}-{safeName}";
+            // Carpeta nombrada solo con el RNC para fácil identificación
+            var folderName = empresa.Rnc;
             return Path.Combine(_companyDataRoot, folderName);
         }
 
@@ -319,10 +325,13 @@ namespace FacturacionDGII.Api.Controllers
                 }
             }
 
-            string? razonSocial = ReadString(target, "RazonSocial", "razonSocial", "Nombre", "nombre", "Descripcion", "descripcion");
+            string? razonSocial = ReadString(target, "RazonSocial", "razonSocial", "NombreORazonSocial", "nombreORazonSocial", "Nombre", "nombre", "Descripcion", "descripcion");
             string? nombreComercial = ReadString(target, "NombreComercial", "nombreComercial", "Comercial", "comercial");
 
-            return (razonSocial, nombreComercial, JsonSerializer.Deserialize<object>(rawBody));
+            // Deserialize raw before doc is disposed
+            var rawObject = JsonSerializer.Deserialize<object>(rawBody);
+
+            return (razonSocial, nombreComercial, rawObject);
         }
 
         private static string? ReadString(JsonElement element, params string[] names)

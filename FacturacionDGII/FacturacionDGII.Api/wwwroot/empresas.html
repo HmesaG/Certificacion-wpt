@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/portal-styles.css">
     <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
     <style>
         :root {
             --primary: #6366f1;
@@ -102,46 +103,207 @@
         }
         .badge-production { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
         .badge-certification { background: rgba(59, 130, 246, 0.1); color: var(--info); }
+
+        /* Modal Layout Fixes - Compact & Centered */
+        #empresaModal .modal-content {
+            max-width: 540px;
+            width: 100%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin: auto;
+        }
+
+        #empresaModal .modal-body {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 1.25rem 1.5rem;
+        }
+
+        #empresaModal .modal-header {
+            padding: 1.25rem 1.5rem;
+            flex-shrink: 0;
+        }
+
+        #empresaModal .modal-footer {
+            flex-shrink: 0;
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            background: var(--bg-panel);
+            flex-wrap: nowrap;
+        }
+
+        #empresaModal .modal-footer .btn {
+            flex: 0 0 auto;
+        }
+
+        /* RNC Input Group - Responsive */
+        .rnc-input-group {
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-start;
+        }
+
+        .rnc-input-group .form-control {
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .rnc-input-group .btn {
+            white-space: nowrap;
+            flex-shrink: 0;
+            padding: 0.75rem 1rem;
+            min-height: 44px;
+        }
+
+        @media (max-width: 480px) {
+            .rnc-input-group {
+                flex-wrap: wrap;
+            }
+            .rnc-input-group .form-control {
+                width: 100%;
+                flex: none;
+            }
+            .rnc-input-group .btn {
+                width: 100%;
+            }
+        }
+
+        /* File Input Enhancement */
+        .file-input-wrapper {
+            position: relative;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .file-input-display {
+            width: 100%;
+            background: var(--bg-muted);
+            border: 1px solid var(--border);
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            color: var(--text-main);
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 44px;
+        }
+
+        .file-input-display:hover {
+            border-color: var(--primary);
+        }
+
+        .file-input-display.has-file {
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        .file-input-display.error {
+            border-color: var(--danger);
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+        }
+
+        .file-input-display .file-placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Error Message */
+        .input-error {
+            color: var(--danger);
+            font-size: 0.8rem;
+            margin-top: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .input-error::before {
+            content: "⚠️";
+        }
+
+        /* Helper Text */
+        .helper-text {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+            line-height: 1.4;
+        }
+
+        /* Button States */
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-loading {
+            position: relative;
+            color: transparent !important;
+            pointer-events: none;
+        }
+
+        .btn-loading::after {
+            content: "";
+            position: absolute;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            top: 50%;
+            left: 50%;
+            margin-top: -0.5rem;
+            margin-left: -0.5rem;
+        }
+
+        .btn-outline.btn-loading::after {
+            border: 2px solid rgba(99, 102, 241, 0.3);
+            border-top-color: var(--primary);
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Form Control States */
+        .form-control.error {
+            border-color: var(--danger);
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+        }
+
+        .form-control:disabled {
+            background: var(--bg-muted);
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Consistent form spacing */
+        .form-group + .form-group {
+            margin-top: 0.25rem;
+        }
     </style>
 </head>
 <body data-portal-page="empresas">
     <div class="app-layout">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <div class="sidebar-title">DGII Portal</div>
-            </div>
-            <nav class="nav-links">
-                <a href="/index.html" class="nav-link">
-                    <div class="nav-link-icon">📄</div>
-                    <div>
-                        <strong>Facturas e-CF</strong>
-                        <span>Panel Central</span>
-                    </div>
-                </a>
-                <a href="/empresas.html" class="nav-link active">
-                    <div class="nav-link-icon">🏢</div>
-                    <div>
-                        <strong>Empresas</strong>
-                        <span>Multi-Tenant</span>
-                    </div>
-                </a>
-                <hr class="nav-divider">
-                <a href="/simulacion-ecf.html" class="nav-link">
-                    <div class="nav-link-icon">📈</div>
-                    <div>
-                        <strong>Simulación</strong>
-                        <span>Metas DGII</span>
-                    </div>
-                </a>
-            </nav>
+        <aside class="sidebar" aria-label="Navegación principal">
+            <!-- Sidebar is handled by portal-navigation.js -->
         </aside>
 
         <main class="main-content">
-            <header>
-                <div class="eyebrow">Configuración Corporativa</div>
-                <h1>Gestión de Empresas</h1>
-                <p>Configura múltiples emisores, certificados y ambientes de trabajo.</p>
-            </header>
 
             <div class="stats-grid">
                 <div class="stat-card">
@@ -179,20 +341,21 @@
 
     <!-- Modal Empresa -->
     <div id="empresaModal" class="modal">
-        <div class="modal-content" style="max-width: 500px">
+        <div class="modal-content">
             <div class="modal-header">
                 <h3 id="modalTitle">Configurar Empresa</h3>
                 <span class="close" onclick="closeModal()">&times;</span>
             </div>
-            <form id="empresaForm" onsubmit="saveEmpresa(event)">
+            <form id="empresaForm">
                 <input type="hidden" id="empId">
                 <div class="modal-body">
                     <div class="form-group">
                         <label>RNC Emisor</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="empRnc" class="form-control" required maxlength="11" placeholder="Ej: 132890638" onblur="lookupEmpresaByRnc()">
-                            <button type="button" class="btn btn-outline" onclick="lookupEmpresaByRnc()">Consultar</button>
+                        <div class="rnc-input-group">
+                            <input type="text" id="empRnc" class="form-control" required maxlength="11" placeholder="Ej: 132890638">
+                            <button type="button" id="btnConsultarRnc" class="btn btn-outline" onclick="lookupEmpresaByRnc()">Consultar</button>
                         </div>
+                        <div id="rncError" class="input-error" style="display:none"></div>
                     </div>
                     <div class="form-group">
                         <label>Razón Social</label>
@@ -207,16 +370,21 @@
                     </div>
                     <div class="form-group">
                         <label>Certificado (.p12 / .pfx)</label>
-                        <input type="file" id="empCertFile" class="form-control" accept=".p12,.pfx">
-                        <small class="text-muted block mt-2">El archivo se guardarÃ¡ dentro del proyecto, en una carpeta propia de esta empresa.</small>
+                        <div class="file-input-wrapper">
+                            <div class="file-input-display" id="fileDisplay" onclick="document.getElementById('empCertFile').click()">
+                                <span class="file-placeholder">📎 Seleccionar archivo...</span>
+                            </div>
+                            <input type="file" id="empCertFile" accept=".p12,.pfx" onchange="updateFileDisplay(this)">
+                        </div>
+                        <p class="helper-text">El archivo se guardará en: CompanyData/Empresas/<strong>{RNC}</strong>/certificados/certificado.p12</p>
                     </div>
                     <div class="form-group">
                         <label>Contraseña Certificado</label>
-                        <input type="password" id="empCertPassword" class="form-control">
+                        <input type="password" id="empCertPassword" class="form-control" placeholder="Contraseña del certificado digital">
                     </div>
                     <div class="form-group">
                         <label>Carpeta local de la empresa</label>
-                        <input type="text" id="empStorageFolder" class="form-control" readonly placeholder="Se generarÃ¡ automÃ¡ticamente al guardar">
+                        <input type="text" id="empStorageFolder" class="form-control" readonly placeholder="Se generará automáticamente al guardar">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -240,51 +408,65 @@
         async function loadEmpresas() {
             try {
                 const res = await fetch(apiBase);
-                if (!res.ok) throw new Error('Error al cargar empresas');
+                if (!res.ok) {
+                    const errText = await res.text().catch(() => 'Error desconocido');
+                    throw new Error(`Error ${res.status}: ${errText}`);
+                }
                 const empresas = await res.json();
+                if (!Array.isArray(empresas)) {
+                    throw new Error('La respuesta no es un array válido');
+                }
                 renderEmpresas(empresas);
                 updateStats(empresas);
             } catch (err) {
-                showNotice(err.message, 'error');
+                console.error('Error cargando empresas:', err);
+                showNotice('Error al cargar empresas: ' + err.message, 'error');
             }
         }
 
         function renderEmpresas(empresas) {
             const list = document.getElementById('empresa-list');
             const empty = document.getElementById('empty-state');
-            
-            if (empresas.length === 0) {
+
+            if (!empresas || empresas.length === 0) {
                 list.innerHTML = '';
                 empty.style.display = 'block';
                 return;
             }
-            
+
             empty.style.display = 'none';
-            list.innerHTML = empresas.map(emp => `
+            list.innerHTML = empresas.map(emp => {
+                const rnc = emp.rnc || 'Sin RNC';
+                const razonSocial = emp.razonSocial || 'Sin nombre';
+                const ambiente = emp.ambiente || 'Certification';
+                const certPath = emp.certificatePath || emp.storageFolder || 'Sin certificado';
+                const id = emp.id || 0;
+
+                return `
                 <div class="card empresa-card p-6">
                     <div class="flex justify-between items-start mb-4">
                         <div>
-                            <span class="badge-env ${emp.ambiente === 'Production' ? 'badge-production' : 'badge-certification'}">
-                                ${emp.ambiente}
+                            <span class="badge-env ${ambiente === 'Production' ? 'badge-production' : 'badge-certification'}">
+                                ${ambiente}
                             </span>
-                            <h3 class="mt-2 font-bold text-lg">${emp.razonSocial}</h3>
-                            <code class="text-primary font-bold">${emp.rnc}</code>
+                            <h3 class="mt-2 font-bold text-lg">${escapeHtml(razonSocial)}</h3>
+                            <code class="text-primary font-bold">${escapeHtml(rnc)}</code>
                         </div>
                         <div class="flex gap-2">
-                             <button class="btn btn-small btn-outline" onclick="editEmpresa(${emp.id})">✏️</button>
-                             <button class="btn btn-small btn-outline text-danger" onclick="deleteEmpresa(${emp.id})">🗑️</button>
+                             <button class="btn btn-small btn-outline" onclick="editEmpresa(${id})">✏️</button>
+                             <button class="btn btn-small btn-outline text-danger" onclick="deleteEmpresa(${id})">🗑️</button>
                         </div>
                     </div>
                     <div class="text-xs text-muted">
-                        <p>📍 ${emp.certificatePath || 'Sin certificado'}</p>
+                        <p>📍 ${escapeHtml(certPath)}</p>
                     </div>
                     <div class="mt-4 pt-4 border-t border-dashed border-slate-700">
-                        <button class="btn btn-small btn-outline w-full" onclick="setActiveCompany(${emp.id})">
+                        <button class="btn btn-small btn-outline w-full" onclick="setActiveCompany(${id})">
                             Usar como emisor activo
                         </button>
                     </div>
                 </div>
-            `).join('');
+            `}).join('');
         }
 
         function updateStats(empresas) {
@@ -292,26 +474,179 @@
             document.getElementById('count-active').textContent = empresas.length > 0 ? 1 : 0; // Por ahora simplificado
         }
 
+        // File input display update
+        function updateFileDisplay(input) {
+            const display = document.getElementById('fileDisplay');
+            const placeholder = display.querySelector('.file-placeholder');
+
+            if (input.files && input.files[0]) {
+                const fileName = input.files[0].name;
+                display.classList.add('has-file');
+                display.innerHTML = `<span>📄 ${escapeHtml(fileName)}</span>`;
+            } else {
+                display.classList.remove('has-file');
+                display.innerHTML = '<span class="file-placeholder">📎 Seleccionar archivo...</span>';
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // RNC Lookup with validation - Uses external WPT API
+        async function lookupEmpresaByRnc() {
+            const rncInput = document.getElementById('empRnc');
+            const razonSocialInput = document.getElementById('empRazonSocial');
+            const btnConsultar = document.getElementById('btnConsultarRnc');
+            const errorDiv = document.getElementById('rncError');
+            const rnc = rncInput.value.trim().replace(/\D/g, ''); // Solo números
+
+            // Clear previous error
+            errorDiv.style.display = 'none';
+            errorDiv.textContent = '';
+            rncInput.classList.remove('error');
+
+            // Validate RNC format
+            if (!rnc) {
+                showRncError('Ingrese un RNC para consultar');
+                return;
+            }
+
+            if (!/^\d{9,11}$/.test(rnc)) {
+                showRncError('El RNC debe contener entre 9 y 11 dígitos numéricos');
+                return;
+            }
+
+            // Show loading state
+            btnConsultar.disabled = true;
+            btnConsultar.classList.add('btn-loading');
+            btnConsultar.textContent = 'Consultando...';
+            rncInput.disabled = true;
+
+            try {
+                // Llamada al endpoint del backend que consulta la API WPT
+                const response = await fetch('/api/empresas/lookup-rnc', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ RNC: rnc })
+                });
+
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error('No se encontró información para este RNC');
+                    }
+                    throw new Error('Error al consultar el RNC');
+                }
+
+                const data = await response.json();
+
+                if (data && data.razonSocial) {
+                    razonSocialInput.value = data.razonSocial;
+                    // Visual feedback on success
+                    razonSocialInput.style.background = 'rgba(16, 185, 129, 0.1)';
+                    setTimeout(() => {
+                        razonSocialInput.style.background = '';
+                    }, 800);
+                } else {
+                    throw new Error('No se encontró información para este RNC');
+                }
+            } catch (err) {
+                showRncError(err.message || 'Error al consultar el RNC. Intente nuevamente.');
+            } finally {
+                btnConsultar.disabled = false;
+                btnConsultar.classList.remove('btn-loading');
+                btnConsultar.textContent = 'Consultar';
+                rncInput.disabled = false;
+                if (!errorDiv.style.display || errorDiv.style.display === 'none') {
+                    rncInput.focus();
+                }
+            }
+        }
+
+        function showRncError(message) {
+            const errorDiv = document.getElementById('rncError');
+            const rncInput = document.getElementById('empRnc');
+            errorDiv.textContent = '⚠️ ' + message;
+            errorDiv.style.display = 'flex';
+            rncInput.classList.add('error');
+        }
+
+        // Limpiar errores de RNC cuando el usuario escribe
+        document.getElementById('empRnc').addEventListener('input', function() {
+            const errorDiv = document.getElementById('rncError');
+            if (errorDiv.style.display !== 'none') {
+                errorDiv.style.display = 'none';
+                this.classList.remove('error');
+            }
+        });
+
+        // Limpiar errores al interactuar con inputs del formulario
+        document.getElementById('empRazonSocial').addEventListener('input', function() {
+            this.classList.remove('error');
+        });
+
+        document.getElementById('empCertFile').addEventListener('change', function() {
+            const display = document.getElementById('fileDisplay');
+            display.classList.remove('error');
+        });
+
         function openEmpresaModal(emp = null) {
             document.getElementById('empresaForm').reset();
             document.getElementById('empId').value = emp ? emp.id : '';
             document.getElementById('modalTitle').textContent = emp ? 'Editar Empresa' : 'Nueva Empresa';
             document.getElementById('empCertFile').value = '';
             document.getElementById('empStorageFolder').value = '';
-            
+
+            // Reset file display
+            const fileDisplay = document.getElementById('fileDisplay');
+            fileDisplay.classList.remove('has-file');
+            fileDisplay.classList.remove('error');
+            fileDisplay.innerHTML = '<span class="file-placeholder">📎 Seleccionar archivo...</span>';
+
+            // Limpiar todos los estados de error
+            clearFormErrors();
+            document.getElementById('rncError').style.display = 'none';
+            document.getElementById('empRnc').classList.remove('error');
+
             if (emp) {
                 document.getElementById('empRnc').value = emp.rnc;
                 document.getElementById('empRazonSocial').value = emp.razonSocial;
                 document.getElementById('empAmbiente').value = emp.ambiente;
                 document.getElementById('empStorageFolder').value = emp.storageFolder || '';
             }
-            
+
             document.getElementById('empresaModal').classList.add('is-open');
+            document.body.style.overflow = 'hidden';
+
+            // Focus management: focus first input after modal animation
+            setTimeout(() => {
+                const firstInput = document.getElementById('empRnc');
+                if (firstInput) {
+                    firstInput.focus();
+                    if (!emp) firstInput.select();
+                }
+            }, 100);
         }
 
         function closeModal() {
             document.getElementById('empresaModal').classList.remove('is-open');
+            document.body.style.overflow = '';
         }
+
+        // Keyboard navigation for modal
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('empresaModal');
+                if (modal.classList.contains('is-open')) {
+                    closeModal();
+                }
+            }
+        });
 
         async function editEmpresa(id) {
             try {
@@ -338,35 +673,148 @@
 
         async function saveEmpresa(e) {
             e.preventDefault();
-            const id = document.getElementById('empId').value;
-            const payload = {
-                rnc: document.getElementById('empRnc').value,
-                razonSocial: document.getElementById('empRazonSocial').value,
-                ambiente: document.getElementById('empAmbiente').value,
-                certificatePassword: document.getElementById('empCertPassword').value
-            };
 
-            const method = id ? 'PUT' : 'POST';
-            const url = id ? `${apiBase}/${id}` : apiBase;
+            const id = document.getElementById('empId').value;
+            const rncInput = document.getElementById('empRnc');
+            const razonSocialInput = document.getElementById('empRazonSocial');
+            const certFileInput = document.getElementById('empCertFile');
+            const certPasswordInput = document.getElementById('empCertPassword');
+            const submitBtn = document.querySelector('#empresaModal button[type="submit"]');
+
+            // Limpiar errores previos
+            clearFormErrors();
+
+            // Validaciones de campos obligatorios
+            const rnc = rncInput.value.trim();
+            const razonSocial = razonSocialInput.value.trim();
+            const certFile = certFileInput.files[0];
+            const certPassword = certPasswordInput.value;
+
+            let hasErrors = false;
+
+            if (!rnc) {
+                showFieldError(rncInput, 'El RNC es obligatorio');
+                hasErrors = true;
+            } else if (!/^\d{9,11}$/.test(rnc)) {
+                showFieldError(rncInput, 'El RNC debe tener entre 9 y 11 dígitos');
+                hasErrors = true;
+            }
+
+            if (!razonSocial) {
+                showFieldError(razonSocialInput, 'La Razón Social es obligatoria');
+                hasErrors = true;
+            }
+
+            // Para nueva empresa, el certificado es obligatorio
+            // Para edición, solo si se selecciona uno nuevo
+            const isNew = !id;
+            if (isNew && !certFile) {
+                showFieldError(certFileInput.parentElement.querySelector('.file-input-display'), 'El certificado es obligatorio');
+                hasErrors = true;
+            }
+
+            if (isNew && certFile && !certPassword) {
+                showFieldError(certPasswordInput, 'La contraseña del certificado es obligatoria');
+                hasErrors = true;
+            }
+
+            if (hasErrors) {
+                return;
+            }
+
+            // Mostrar estado de carga
+            const originalBtnText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.classList.add('btn-loading');
+            setFormDisabled(true);
 
             try {
+                let empresaId = id;
+
+                // Paso 1: Crear o actualizar la empresa (sin archivo)
+                const payload = {
+                    rnc: rnc,
+                    razonSocial: razonSocial,
+                    ambiente: document.getElementById('empAmbiente').value || 'Certification',
+                    certificatePassword: certPassword || null
+                };
+
+                const method = isNew ? 'POST' : 'PUT';
+                const url = isNew ? apiBase : `${apiBase}/${id}`;
+
                 const res = await fetch(url, {
                     method,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
 
-                if (res.ok) {
-                    showNotice('Empresa guardada con éxito', 'success');
-                    closeModal();
-                    loadEmpresas();
-                } else {
-                    const err = await res.json();
-                    showNotice(err.message || 'Error al guardar', 'error');
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({ message: 'Error al guardar la empresa' }));
+                    throw new Error(err.error || err.message || 'Error al guardar la empresa');
                 }
+
+                const empresaData = await res.json();
+                empresaId = empresaData.id || id;
+
+                // Paso 2: Subir certificado si hay uno seleccionado
+                if (certFile) {
+                    const formData = new FormData();
+                    formData.append('archivo', certFile);
+                    formData.append('password', certPassword || '');
+
+                    const certRes = await fetch(`${apiBase}/${empresaId}/certificado`, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!certRes.ok) {
+                        const certErr = await certRes.json().catch(() => ({ error: 'Error al subir el certificado' }));
+                        // No hacemos throw, solo mostramos warning porque la empresa ya se guardó
+                        showNotice(certErr.error || 'Empresa guardada pero el certificado no pudo ser procesado', 'warning');
+                    }
+                }
+
+                showNotice(isNew ? 'Empresa creada exitosamente' : 'Empresa actualizada exitosamente', 'success');
+                closeModal();
+                loadEmpresas();
+
             } catch (err) {
-                showNotice('Error de conexión', 'error');
+                showNotice(err.message || 'Error de conexión', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.textContent = originalBtnText;
+                setFormDisabled(false);
             }
+        }
+
+        function clearFormErrors() {
+            document.querySelectorAll('.form-control.error').forEach(el => el.classList.remove('error'));
+            document.querySelectorAll('.input-error').forEach(el => el.style.display = 'none');
+        }
+
+        function showFieldError(element, message) {
+            if (!element) return;
+            element.classList.add('error');
+
+            // Buscar o crear mensaje de error
+            const parent = element.closest('.form-group');
+            if (parent) {
+                let errorDiv = parent.querySelector('.input-error');
+                if (!errorDiv) {
+                    errorDiv = document.createElement('div');
+                    errorDiv.className = 'input-error';
+                    parent.appendChild(errorDiv);
+                }
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'flex';
+            }
+        }
+
+        function setFormDisabled(disabled) {
+            const form = document.getElementById('empresaForm');
+            const inputs = form.querySelectorAll('input, select, button:not([type="button"])');
+            inputs.forEach(input => input.disabled = disabled);
         }
 
         function showNotice(message, type = 'success') {
@@ -389,6 +837,12 @@
             const modal = document.getElementById('empresaModal');
             if (event.target == modal) closeModal();
         }
+
+        // Configurar event listener del formulario
+        document.getElementById('empresaForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            saveEmpresa(e);
+        });
     </script>
 </body>
 </html>

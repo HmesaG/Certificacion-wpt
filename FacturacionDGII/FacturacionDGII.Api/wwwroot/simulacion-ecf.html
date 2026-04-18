@@ -12,6 +12,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="/portal-styles.css">
     <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&display=swap" rel="stylesheet">
     <style>
         /* ── RFCE highlight row ── */
@@ -198,35 +199,11 @@
     <div id="noticeStack" class="notice-stack" aria-live="polite"></div>
     <div class="app-layout">
         <aside class="sidebar" aria-label="Navegación principal">
-            <div class="sidebar-header">
-                <div class="sidebar-title">Navegación</div>
-            </div>
-            <nav class="nav-links">
-                <a class="nav-link" href="/">
-                    <strong>Pruebas de Datos e-CF</strong>
-                    <span>Panel principal de carga y envío</span>
-                </a>
-                <a class="nav-link" href="/aprobaciones-comerciales.html">
-                    <strong>Aprobaciones Comerciales</strong>
-                    <span>Gestión del flujo ACECF</span>
-                </a>
-                <a class="nav-link active" href="/simulacion-ecf.html">
-                    <strong>Simulación</strong>
-                    <span>Seguimiento de metas paso 4</span>
-                </a>
-                <a class="nav-link" href="/instructivo-operativo.html">
-                    <strong>Instructivo</strong>
-                    <span>Guía operativa y soporte</span>
-                </a>
-            </nav>
+            <!-- Sidebar is handled by portal-navigation.js -->
         </aside>
 
         <main class="main-content">
-            <header>
-                <div class="eyebrow">Paso 4: Certificación</div>
-                <h1>Simulación de Operaciones Reales</h1>
-                <p>Monitoreo y ejecución de pruebas para la etapa final de certificación.</p>
-            </header>
+
 
             <div class="tab-bar">
                 <button class="tab-btn active" onclick="switchTab('tab-live', this)">Simulación Viva</button>

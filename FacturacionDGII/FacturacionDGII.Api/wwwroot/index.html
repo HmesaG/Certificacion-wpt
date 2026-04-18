@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/portal-styles.css">
     <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
     <style>
         :root {
             --primary: #6366f1;
@@ -25,107 +26,96 @@
         .tab-panel.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
+        /* Sub-tabs navigation */
+        .sub-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+        .sub-tab {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            background: transparent;
+            border: none;
+        }
+        .sub-tab:hover {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--primary);
+        }
+        .sub-tab.active {
+            background: var(--primary);
+            color: white;
+        }
+
         .hidden { display: none !important; }
         .row-danger { background-color: rgba(239, 68, 68, 0.05) !important; }
         .row-review { background-color: rgba(245, 158, 11, 0.05) !important; }
 
-        .wpt-shell { max-width: 1200px; margin: 0 auto; }
-        .wpt-hero { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
-        .wpt-flow { display: flex; gap: 1rem; }
-        .wpt-flow-step { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; opacity: 0.6; transition: all 0.2s; padding: 0.5rem 1rem; border-radius: 0.5rem; }
-        .wpt-flow-step.is-active { opacity: 1; background: rgba(99, 102, 241, 0.1); color: var(--primary); }
-        .wpt-flow-step-num { width: 24px; height: 24px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: bold; }
-        .wpt-flow-step.is-active .wpt-flow-step-num { background: var(--primary); color: white; }
-
-        .wpt-stage { background: var(--card-bg); border-radius: 1rem; padding: 2rem; border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
-        .wpt-card-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem; background: var(--bg-muted); cursor: pointer; border-radius: 0.5rem; margin-bottom: 0.5rem; }
-        .wpt-url-box { background: #1e293b; color: #94a3b8; padding: 0.5rem 1rem; border-radius: 0.5rem; font-family: monospace; font-size: 0.85rem; margin-bottom: 1rem; }
-        .wpt-response-box { background: #0f172a; border-radius: 0.5rem; margin-top: 1rem; overflow: hidden; }
-        .wpt-response-header { padding: 0.5rem 1rem; background: #1e293b; font-size: 0.7rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; justify-content: space-between; }
-        .wpt-pre { padding: 1rem; color: #e2e8f0; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; white-space: pre-wrap; word-break: break-all; margin: 0; }
-        .wpt-textarea { width: 100%; background: #1e293b; border: 1px solid #334155; border-radius: 0.5rem; color: #f1f5f9; padding: 1rem; font-family: monospace; font-size: 0.9rem; margin-bottom: 1rem; }
-        
         .floating-action { position: fixed; bottom: 2rem; right: 2rem; z-index: 100; transform: scale(0); transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
         .floating-action.is-visible { transform: scale(1); }
+
+        /* Instructivo styles */
+        .instructivo-content {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .instructivo-section {
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: var(--card-bg);
+            border-radius: 0.75rem;
+            border: 1px solid var(--border);
+        }
+        .instructivo-section h3 {
+            margin-top: 0;
+            margin-bottom: 1rem;
+            color: var(--primary);
+        }
+        .instructivo-section ol, .instructivo-section ul {
+            padding-left: 1.5rem;
+        }
+        .instructivo-section li {
+            margin-bottom: 0.5rem;
+        }
+        .code-block {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            font-family: monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+            margin: 0.5rem 0;
+        }
     </style>
 </head>
 <body data-portal-page="dashboard">
     <div class="app-layout">
-        <aside class="sidebar">
-            <div class="sidebar-header">
-                <div class="sidebar-title">DGII Portal</div>
-            </div>
-            <nav class="nav-links">
-                <button class="nav-link active" id="navBtnEcf" onclick="switchMainPanel('panel-ecf')">
-                    <div class="nav-link-icon">📄</div>
-                    <div>
-                        <strong>Facturas e-CF</strong>
-                        <span>Comprobantes de crédito</span>
-                    </div>
-                </button>
-                <button class="nav-link" id="navBtnRfce" onclick="switchMainPanel('panel-rfce')">
-                    <div class="nav-link-icon">📊</div>
-                    <div>
-                        <strong>Resumen RFCE</strong>
-                        <span>Consumo y B2C</span>
-                    </div>
-                </button>
-                <button class="nav-link" id="navBtnSendLog" onclick="switchMainPanel('panel-sendlog')">
-                    <div class="nav-link-icon">🕒</div>
-                    <div>
-                        <strong>Historial</strong>
-                        <span>Log de operaciones</span>
-                    </div>
-                </button>
-                <hr class="nav-divider">
-                <button class="nav-link" id="navBtnTestApis" onclick="switchMainPanel('panel-test-apis')">
-                    <div class="nav-link-icon">🧪</div>
-                    <div>
-                        <strong>Test APIs WPT</strong>
-                        <span>Prueba de endpoints</span>
-                    </div>
-                </button>
-                <a href="/aprobaciones-comerciales.html" class="nav-link">
-                    <div class="nav-link-icon">🤝</div>
-                    <div>
-                        <strong>Aprobaciones</strong>
-                        <span>Flujo Comercial</span>
-                    </div>
-                </a>
-                <a href="/empresas.html" class="nav-link">
-                    <div class="nav-link-icon">🏢</div>
-                    <div>
-                        <strong>Empresas</strong>
-                        <span>Multi-Tenant</span>
-                    </div>
-                </a>
-                <a href="/simulacion-ecf.html" class="nav-link">
-                    <div class="nav-link-icon">📈</div>
-                    <div>
-                        <strong>Simulación</strong>
-                        <span>Metas Certificación</span>
-                    </div>
-                </a>
-            </nav>
+        <aside class="sidebar" aria-label="Navegación principal">
+            <!-- Sidebar is handled by portal-navigation.js -->
         </aside>
 
         <main class="main-content">
             <div id="main-portal-content">
-                <header style="display: flex; justify-content: space-between; align-items: start;">
-                    <div>
-                        <div class="eyebrow">Sistema de Facturación Electrónica</div>
-                        <h1 id="panelTitle">Panel de Certificación</h1>
-                        <p id="panelDesc">Carga, valida y envía tus comprobantes electrónicos a la DGII.</p>
-                    </div>
-                    <div class="company-selector-container" style="padding: 1rem; background: rgba(255,255,255,0.03); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
-                        <label class="text-xs font-bold uppercase text-muted mb-1 block" style="font-size: 0.65rem; letter-spacing: 0.05em;">Empresa Seleccionada</label>
-                        <select id="globalEmpresaSelector" class="form-control" onchange="onEmpresaChange()" style="min-width: 250px; background: rgba(15, 23, 42, 0.8); color: white; border-color: var(--primary);">
-                            <option value="">Cargando empresas...</option>
-                        </select>
-                    </div>
-                </header>
 
-                <div id="panel-ecf" class="tab-panel active">
+
+                <!-- Sub-tabs navigation -->
+                <div class="sub-tabs">
+                    <button class="sub-tab active" onclick="switchSubTab('ecf')" data-subtab="ecf">e-CF</button>
+                    <button class="sub-tab" onclick="switchSubTab('rfce')" data-subtab="rfce">Resumen RFCE</button>
+                    <button class="sub-tab" onclick="switchSubTab('historial')" data-subtab="historial">Historial</button>
+                    <button class="sub-tab" onclick="switchSubTab('instructivo')" data-subtab="instructivo">Instructivo</button>
+                </div>
+
+                <!-- Panel e-CF -->
+                <div id="subtab-ecf" class="tab-panel active">
                     <div class="section-title">
                         <h2>Comprobantes e-CF</h2>
                         <div class="flex gap-2">
@@ -145,7 +135,7 @@
                                     <th>Estado</th>
                                     <th>Monto</th>
                                     <th>Mensaje DGII</th>
-                                    <th>Acción</th>
+                                    <th>Acci&oacute;n</th>
                                 </tr>
                             </thead>
                             <tbody id="docList"></tbody>
@@ -154,7 +144,8 @@
                     </div>
                 </div>
 
-                <div id="panel-rfce" class="tab-panel">
+                <!-- Panel RFCE -->
+                <div id="subtab-rfce" class="tab-panel">
                     <div class="section-title">
                         <h2>Resumen RFCE</h2>
                         <div class="flex gap-2">
@@ -174,7 +165,7 @@
                                     <th>Monto</th>
                                     <th>Archivo</th>
                                     <th>DGII</th>
-                                    <th>Acción</th>
+                                    <th>Acci&oacute;n</th>
                                 </tr>
                             </thead>
                             <tbody id="rfceList"></tbody>
@@ -183,9 +174,10 @@
                     </div>
                 </div>
 
-                <div id="panel-sendlog" class="tab-panel">
+                <!-- Panel Historial -->
+                <div id="subtab-historial" class="tab-panel">
                     <div class="section-title">
-                        <h2>Historial de Envíos</h2>
+                        <h2>Historial de Env&iacute;os</h2>
                         <button class="btn btn-small btn-outline" onclick="loadSendLog()"><span>&#8635;</span> Refrescar</button>
                     </div>
                     <div class="card overflow-hidden">
@@ -203,121 +195,82 @@
                             </thead>
                             <tbody id="sendLogList"></tbody>
                         </table>
-                        <div id="sendLogEmptyState" class="empty-state">No hay envíos registrados aún.</div>
+                        <div id="sendLogEmptyState" class="empty-state">No hay env&iacute;os registrados a&uacute;n.</div>
                     </div>
                 </div>
-            </div>
 
-            <div id="panel-test-apis" class="tab-panel">
-                <section class="wpt-shell">
-                    <div class="wpt-hero">
-                        <div>
-                            <div class="eyebrow">Pruebas WPT</div>
-                            <h1>Prueba de APIs Servidor</h1>
-                            <p>Interacción directa con los endpoints de DGII vía Proxy WPT.</p>
+                <!-- Panel Instructivo -->
+                <div id="subtab-instructivo" class="tab-panel">
+                    <div class="section-title">
+                        <h2>Instructivo Operativo</h2>
+                        <span>Gu&iacute;a de uso del sistema de certificaci&oacute;n DGII</span>
+                    </div>
+                    <div class="instructivo-content">
+                        <div class="instructivo-section">
+                            <h3>1. Configuraci&oacute;n Inicial</h3>
+                            <ol>
+                                <li>Acceda a la secci&oacute;n <strong>Empresas</strong> y configure la empresa emisora con sus datos fiscales.</li>
+                                <li>Suba el certificado digital (.p12) y configure la contrase&ntilde;a del mismo.</li>
+                                <li>Verifique que la conexi&oacute;n con la DGII est&eacute; activa en el ambiente correcto (Certificaci&oacute;n o Producci&oacute;n).</li>
+                            </ol>
                         </div>
-                        <div class="wpt-flow">
-                            <div class="wpt-flow-step is-active" id="wpt-flow-auth" onclick="wptSwitchTab('auth')">
-                                <div class="wpt-flow-step-num">1</div>
-                                <div><strong>Auth</strong><span>Token</span></div>
-                            </div>
-                            <div class="wpt-flow-step" id="wpt-flow-recv" onclick="wptSwitchTab('recv')">
-                                <div class="wpt-flow-step-num">2</div>
-                                <div><strong>Recepcion</strong><span>e-CF</span></div>
-                            </div>
-                            <div class="wpt-flow-step" id="wpt-flow-aprob" onclick="wptSwitchTab('aprob')">
-                                <div class="wpt-flow-step-num">3</div>
-                                <div><strong>Aprobación</strong><span>Comercial</span></div>
-                            </div>
+
+                        <div class="instructivo-section">
+                            <h3>2. Carga de Documentos e-CF</h3>
+                            <ol>
+                                <li>En la pesta&ntilde;a <strong>e-CF</strong>, haga clic en "Cargar Excel".</li>
+                                <li>Seleccione el archivo Excel con los datos de los comprobantes fiscales.</li>
+                                <li>El sistema generar&aacute; autom&aacute;ticamente los archivos XML firmados digitalmente.</li>
+                                <li>Revise el estado de cada documento en la tabla.</li>
+                            </ol>
+                        </div>
+
+                        <div class="instructivo-section">
+                            <h3>3. Env&iacute;o a la DGII</h3>
+                            <ol>
+                                <li>Seleccione los documentos a enviar (casilla de verificaci&oacute;n).</li>
+                                <li>Haga clic en el bot&oacute;n "Enviar" individual o use "Enviar Seleccionados".</li>
+                                <li>El sistema enviar&aacute; los documentos y mostrar&aacute; el TrackId de la DGII.</li>
+                                <li>Consulte el <strong>Historial</strong> para ver el estado de los env&iacute;os.</li>
+                            </ol>
+                        </div>
+
+                        <div class="instructivo-section">
+                            <h3>4. Resumen RFCE</h3>
+                            <ol>
+                                <li>Acceda a la pesta&ntilde;a <strong>Resumen RFCE</strong> para documentos de consumo.</li>
+                                <li>Cargue el Excel con los datos RFCE.</li>
+                                <li>El sistema generar&aacute; y firmar&aacute; los documentos autom&aacute;ticamente.</li>
+                                <li>Env&iacute;e los documentos usando el bot&oacute;n correspondiente.</li>
+                            </ol>
+                        </div>
+
+                        <div class="instructivo-section">
+                            <h3>5. Estados de los Documentos</h3>
+                            <ul>
+                                <li><strong>Pendiente:</strong> Documento cargado pero no enviado.</li>
+                                <li><strong>Enviado:</strong> Documento transmitido a la DGII, esperando respuesta.</li>
+                                <li><strong>Aceptado:</strong> DGII ha aceptado el documento.</li>
+                                <li><strong>Rechazado:</strong> DGII ha rechazado el documento (revise el mensaje de error).</li>
+                            </ul>
+                        </div>
+
+                        <div class="instructivo-section">
+                            <h3>6. Simulaci&oacute;n de Metas</h3>
+                            <p>Utilice la secci&oacute;n <strong>Simulaci&oacute;n</strong> para verificar que cumple con los requisitos de volumen de la DGII antes de la certificaci&oacute;n formal.</p>
+                        </div>
+
+                        <div class="instructivo-section">
+                            <h3>7. Notas Importantes</h3>
+                            <ul>
+                                <li>Aseg&uacute;rese de que el certificado digital sea v&aacute;lido y no est&eacute; expirado.</li>
+                                <li>Verifique los montos y totales antes del env&iacute;o.</li>
+                                <li>Guarde siempre una copia de los XML firmados generados.</li>
+                                <li>En caso de error, revise el mensaje de la DGII en la columna correspondiente.</li>
+                            </ul>
                         </div>
                     </div>
-
-                    <div id="wpt-token-bar" class="notice mb-6">
-                        <div class="flex items-center gap-2">
-                            <div class="wpt-token-dot" id="wpt-token-dot"></div>
-                            <span id="wpt-token-label">Sin token de sesión — complete el flujo primero</span>
-                        </div>
-                        <code id="wpt-token-val" class="ml-4 truncate opacity-60"></code>
-                    </div>
-
-                    <div id="wpt-settings-bar" class="card p-4 mb-6 bg-slate-800">
-                        <div class="flex gap-4 items-center">
-                            <div class="flex-1">
-                                <label class="block text-xs uppercase opacity-60 mb-1">Base URL WPT</label>
-                                <input type="text" id="wpt-base-url" class="wpt-textarea mb-0" value="https://wptsoftwares.giize.com/WPTexecutor/fe" onchange="wptUpdateUrls()">
-                            </div>
-                            <div class="w-1/3">
-                                <label class="block text-xs uppercase opacity-60 mb-1">Entorno</label>
-                                <select class="wpt-textarea mb-0" onchange="wptSwitchEnv(this.value)">
-                                    <option value="giize">WPT Giize</option>
-                                    <option value="dgii">DGII Certificación</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="wpt-panel-auth" class="wpt-stage">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="card p-6">
-                                <div class="flex justify-between items-center mb-4">
-                                    <span class="badge badge-method get">GET</span>
-                                    <code>/semilla</code>
-                                </div>
-                                <input type="text" class="wpt-url-box" id="wpt-url-semilla" value="/autenticacion/api/semilla">
-
-                                <button class="btn btn-primary w-full" id="wpt-btn-semilla" onclick="wptCallSemilla()">Obtener Semilla</button>
-                                <div class="wpt-response-box">
-                                    <div class="wpt-response-header">Respuesta <span id="wpt-status-semilla"></span></div>
-                                    <pre id="wpt-res-semilla" class="wpt-pre">— Sin datos —</pre>
-                                </div>
-                            </div>
-                            <div class="card p-6">
-                                <div class="flex justify-between items-center mb-4">
-                                    <span class="badge badge-method post">POST</span>
-                                    <code>/validacioncertificado</code>
-                                </div>
-                                <input type="text" class="wpt-url-box" id="wpt-url-valcert" value="/autenticacion/api/validacioncertificado">
-
-                                <textarea id="wpt-inp-semillafirmada" class="wpt-textarea" rows="4" placeholder="XML firmado..."></textarea>
-                                <button class="btn btn-primary w-full" id="wpt-btn-valcert" onclick="wptCallValidarCertificado()">Validar</button>
-                                <div class="wpt-response-box">
-                                    <div class="wpt-response-header">Respuesta <span id="wpt-status-valcert"></span></div>
-                                    <pre id="wpt-res-valcert" class="wpt-pre">— Sin datos —</pre>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="wpt-panel-recv" class="wpt-stage" style="display:none">
-                        <div class="section-title"><h2>Recepción e-CF</h2></div>
-                        <input type="text" class="wpt-url-box mb-2" id="wpt-url-recv" value="/recepcion/api/ecf">
-                        <input type="text" id="wpt-recv-token" class="wpt-textarea mb-2" placeholder="Token Bearer (se llena automático)">
-                        <textarea id="wpt-inp-recv-xml" class="wpt-textarea" rows="8" placeholder="XML e-CF a enviar..."></textarea>
-                        <div class="flex gap-2 mb-4">
-                             <button class="btn btn-primary" id="wpt-btn-recv" onclick="wptCallRecvEcf()">Enviar a DGII</button>
-                             <button class="btn btn-outline" onclick="wptLoadSample('recv')">Cargar Ejemplo</button>
-                        </div>
-                        <div class="wpt-response-box">
-                            <div class="wpt-response-header">Respuesta <span id="wpt-status-recv"></span></div>
-                            <pre id="wpt-res-recv" class="wpt-pre">— Sin datos —</pre>
-                        </div>
-                    </div>
-
-                    <div id="wpt-panel-aprob" class="wpt-stage" style="display:none">
-                        <div class="section-title"><h2>Aprobación Comercial</h2></div>
-                        <input type="text" class="wpt-url-box mb-2" id="wpt-url-aprob" value="/aprobacioncomercial/api/ecf">
-                        <input type="text" id="wpt-aprob-token" class="wpt-textarea mb-2" placeholder="Token Bearer">
-                        <textarea id="wpt-inp-aprob-xml" class="wpt-textarea" rows="8" placeholder="XML Comercial..."></textarea>
-                        <div class="flex gap-2 mb-4">
-                             <button class="btn btn-primary" id="wpt-btn-aprob" onclick="wptCallAprobEcf()">Enviar Comercial</button>
-                             <button class="btn btn-outline" onclick="wptLoadSample('aprob')">Cargar Ejemplo</button>
-                        </div>
-                        <div class="wpt-response-box">
-                            <div class="wpt-response-header">Respuesta <span id="wpt-status-aprob"></span></div>
-                            <pre id="wpt-res-aprob" class="wpt-pre">— Sin datos —</pre>
-                        </div>
-                    </div>
-                </section>
+                </div>
             </div>
         </main>
     </div>
@@ -343,7 +296,7 @@
 
     <div id="sendSelectedBtn" class="floating-action">
         <button class="btn btn-primary btn-large shadow-lg" onclick="sendSelectedDocs()">
-            🚀 Enviar <span id="selectedCountFloating">0</span> seleccionados
+            &#128640; Enviar <span id="selectedCountFloating">0</span> seleccionados
         </button>
     </div>
 
@@ -352,28 +305,29 @@
         let currentDocs = [];
         let rfceDocs = [];
         let selectedDocIds = new Set();
-        let currentPanel = 'panel-ecf';
+        let currentSubTab = 'ecf';
         let noticeTimer = null;
         let currentModalDownloadAction = null;
 
         // UI Helpers
-        function switchMainPanel(id, options = {}) {
-            currentPanel = id;
-            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-            document.getElementById(id).classList.add('active');
+        function switchSubTab(tabId) {
+            currentSubTab = tabId;
 
-            const isMainPortal = ['panel-ecf','panel-rfce','panel-sendlog'].includes(id);
-            document.getElementById('main-portal-content').style.display = isMainPortal ? 'block' : 'none';
-            document.getElementById('panel-test-apis').style.display = id === 'panel-test-apis' ? 'block' : 'none';
+            // Update tab buttons
+            document.querySelectorAll('.sub-tab').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.subtab === tabId);
+            });
 
-            if (window.portalSidebar?.setActivePanel) {
-                window.portalSidebar.setActivePanel(id);
-            }
+            // Update panels
+            document.querySelectorAll('#main-portal-content > .tab-panel').forEach(panel => {
+                panel.classList.remove('active');
+            });
+            document.getElementById('subtab-' + tabId).classList.add('active');
 
-            if (options.syncUrl) {
-                const nextUrl = `${window.location.pathname}?panel=${encodeURIComponent(id)}`;
-                window.history.replaceState({}, '', nextUrl);
-            }
+            // Refresh data based on tab
+            if (tabId === 'ecf') loadDocuments();
+            if (tabId === 'rfce') loadRfceDocuments();
+            if (tabId === 'historial') loadSendLog();
 
             updateFloatingButtonVisibility();
         }
@@ -382,7 +336,7 @@
             const btn = document.getElementById('sendSelectedBtn');
             if (!btn) return;
             const hasSelection = selectedDocIds.size > 0;
-            btn.classList.toggle('is-visible', currentPanel === 'panel-ecf' && hasSelection);
+            btn.classList.toggle('is-visible', currentSubTab === 'ecf' && hasSelection);
         }
 
         function updateSelectedCount() {
@@ -400,10 +354,6 @@
             notice.style.display = 'block';
             if (noticeTimer) clearTimeout(noticeTimer);
             noticeTimer = setTimeout(() => { notice.style.display = 'none'; }, 5000);
-        }
-
-        function showLoading(show) {
-            // Implement loading spinner if needed
         }
 
         // Core Actions
@@ -509,7 +459,7 @@
                     <td><strong>${l.ncf}</strong></td>
                     <td><span class="badge ${l.channel === 'ECF' ? 'badge-method get' : 'badge-method post'}">${l.channel}</span></td>
                     <td><span class="status-badge ${getStatusClass(l.status)}">${l.status}</span></td>
-                    <td>${l.isApproved ? '✅' : '❌'}</td>
+                    <td>${l.isApproved ? '&#9989;' : '&#10060;'}</td>
                     <td><small>${l.message || '-'}</small></td>
                 </tr>
             `).join('');
@@ -525,10 +475,10 @@
         }
 
         function shouldHighlightReview(ncf) { return (ncf || '').toUpperCase() === 'E450000000007'; }
-        function shouldHighlightDanger(doc) { 
+        function shouldHighlightDanger(doc) {
             const ncf = (doc.ncf || '').toUpperCase();
             const msg = (doc.mensajeDGII || '').toLowerCase();
-            return ncf === 'E340000000015' || msg.includes('inconsistencia interna de totales'); 
+            return ncf === 'E340000000015' || msg.includes('inconsistencia interna de totales');
         }
 
         function formatLogTimestamp(v) {
@@ -589,8 +539,8 @@
         async function sendSelectedDocs() {
             const ids = Array.from(selectedDocIds);
             try {
-                const res = await fetch(`${apiBase}/send-selected`, { 
-                    method: 'POST', 
+                const res = await fetch(`${apiBase}/send-selected`, {
+                    method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ids })
                 });
@@ -639,198 +589,12 @@
         }
 
         function closeModal() { document.getElementById('xmlModal').classList.remove('is-open'); }
-        function copyXml() { 
+        function copyXml() {
             navigator.clipboard.writeText(document.getElementById('xmlContentViewer').textContent);
             showNotice('Copiado', 'success');
         }
         function downloadXml() { if (currentModalDownloadAction) currentModalDownloadAction(); }
 
-        // WPT Logic
-        let _wptToken = '';
-        let _wptSemillaXml = '';
-        let _wptCurrentTab = 'auth';
-
-        function wptSwitchTab(t) {
-            _wptCurrentTab = t;
-            ['auth','recv','aprob'].forEach(name => {
-                const panel = document.getElementById('wpt-panel-' + name);
-                const flowStep = document.getElementById('wpt-flow-' + name);
-                if (panel) panel.style.display = (name === t) ? 'block' : 'none';
-                if (flowStep) flowStep.classList.toggle('is-active', name === t);
-            });
-        }
-
-        function wptSwitchEnv(val) {
-            const baseInput = document.getElementById('wpt-base-url');
-            if (val === 'giize') {
-                baseInput.value = 'https://wptsoftwares.giize.com/WPTexecutor/fe';
-                document.getElementById('wpt-url-semilla').value = '/autenticacion/api/semilla';
-                document.getElementById('wpt-url-valcert').value = '/autenticacion/api/validacioncertificado';
-                document.getElementById('wpt-url-recv').value = '/recepcion/api/ecf';
-                document.getElementById('wpt-url-aprob').value = '/aprobacioncomercial/api/ecf';
-            } else {
-                baseInput.value = 'https://ecf.dgii.gov.do/CerteCF';
-                document.getElementById('wpt-url-semilla').value = '/autenticacion/api/autenticacion/semilla';
-                document.getElementById('wpt-url-valcert').value = '/autenticacion/api/autenticacion/validarsemilla';
-                document.getElementById('wpt-url-recv').value = '/recepcion/api/recepcion/ecf';
-                document.getElementById('wpt-url-aprob').value = '/aprobacioncomercial/api/AprobacionComercial/ecf';
-            }
-        }
-
-        function wptUpdateUrls() {
-            // UI only updates if needed
-        }
-
-        async function wptFetch({ method, url, body, headers = {} }) {
-            const baseUrl = document.getElementById('wpt-base-url').value;
-            // Si la url no empieza con http, la concatenamos al baseUrl
-            const fullUrl = url.startsWith('http') ? url : (baseUrl + url);
-            
-            const proxyUrl = '/api/facturacion/proxy-wpt';
-            const requestData = { method, url: fullUrl, headers, body: body ? (typeof body === 'string' ? body : JSON.stringify(body)) : null };
-            
-            const res = await fetch(proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(requestData) });
-            const text = await res.text();
-            let data; try { data = JSON.parse(text); } catch { data = text; }
-            return { status: res.status, ok: res.ok, data };
-        }
-
-        function wptSetStatus(id, state, text) {
-            const el = document.getElementById(id); if (!el) return;
-            el.textContent = text; el.className = `status-badge ${state === 'ok' ? 'status-success' : 'status-danger'}`;
-        }
-
-        function wptUpdateTokenBar() {
-            const dot = document.getElementById('wpt-token-dot');
-            const lbl = document.getElementById('wpt-token-label');
-            const val = document.getElementById('wpt-token-val');
-            if (_wptToken) {
-                dot.style.background = 'var(--success)';
-                lbl.textContent = 'Token ACTIVO';
-                val.textContent = _wptToken.substring(0, 30) + '...';
-                document.getElementById('wpt-recv-token').value = _wptToken;
-                document.getElementById('wpt-aprob-token').value = _wptToken;
-            }
-        }
-
-        async function wptCallSemilla() {
-            const btn = document.getElementById('wpt-btn-semilla');
-            const resEl = document.getElementById('wpt-res-semilla');
-            btn.disabled = true; btn.textContent = '...';
-            resEl.textContent = 'Llamando al proxy...';
-            
-            try {
-                // Usamos la ruta relativa
-                const relativeUrl = document.getElementById('wpt-url-semilla').value;
-                const { status, ok, data } = await wptFetch({ 
-                    method: 'GET', 
-                    url: relativeUrl 
-                });
-                
-                if (ok) {
-                    _wptSemillaXml = typeof data === 'string' ? data : JSON.stringify(data);
-                    resEl.textContent = _wptSemillaXml;
-                    wptSetStatus('wpt-status-semilla', 'ok', 'OK');
-                } else {
-                    resEl.textContent = `Error ${status}: ${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}`;
-                    wptSetStatus('wpt-status-semilla', 'fail', 'ERROR');
-                }
-            } catch (err) {
-                resEl.textContent = `Error de red: ${err.message}`;
-                wptSetStatus('wpt-status-semilla', 'fail', 'RED');
-            }
-            btn.disabled = false; btn.textContent = 'Obtener Semilla';
-        }
-
-        async function wptCallValidarCertificado() {
-            const xml = document.getElementById('wpt-inp-semillafirmada').value;
-            const resEl = document.getElementById('wpt-res-valcert');
-            const relativeUrl = document.getElementById('wpt-url-valcert').value;
-            const { status, ok, data } = await wptFetch({ 
-                method: 'POST', 
-                url: relativeUrl, 
-                body: { SemillaFirmadaXml: xml } 
-            });
-            
-            if (ok) {
-                resEl.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-                
-                let tokenValue = data.token;
-                if (!tokenValue && typeof data === 'string') {
-                    const match = data.match(/<token>([\s\S]*?)<\/token>/i);
-                    if (match) tokenValue = match[1].trim();
-                }
-
-                if (tokenValue) { 
-                    _wptToken = tokenValue; 
-                    wptUpdateTokenBar(); 
-                    showNotice('Token obtenido con éxito', 'success');
-                } else {
-                    showNotice('Aviso: No se pudo extraer el token de la respuesta', 'warning');
-                }
-                wptSetStatus('wpt-status-valcert', 'ok', 'OK');
-            } else {
-                resEl.textContent = `Error ${status}: ${typeof data === 'string' ? data : JSON.stringify(data, null, 2)}`;
-                wptSetStatus('wpt-status-valcert', 'fail', 'ERROR');
-            }
-        }
-
-        async function wptCallRecvEcf() {
-             const xml = document.getElementById('wpt-inp-recv-xml').value;
-             const relativeUrl = document.getElementById('wpt-url-recv').value;
-             const token = document.getElementById('wpt-recv-token').value || _wptToken;
-             const { status, ok, data } = await wptFetch({ 
-                 method: 'POST', 
-                 url: relativeUrl, 
-                 body: xml, 
-                 headers: { 'Authorization': `Bearer ${token}` } 
-             });
-             document.getElementById('wpt-res-recv').textContent = `Status ${status}\n\n` + (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
-             wptSetStatus('wpt-status-recv', ok ? 'ok' : 'fail', ok ? 'OK' : 'FAIL');
-        }
-
-        async function wptCallAprobEcf() {
-             const xml = document.getElementById('wpt-inp-aprob-xml').value;
-             const relativeUrl = document.getElementById('wpt-url-aprob').value;
-             const token = document.getElementById('wpt-aprob-token').value || _wptToken;
-             const { status, ok, data } = await wptFetch({ 
-                 method: 'POST', 
-                 url: relativeUrl, 
-                 body: xml, 
-                 headers: { 'Authorization': `Bearer ${token}` } 
-             });
-             document.getElementById('wpt-res-aprob').textContent = `Status ${status}\n\n` + (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
-             wptSetStatus('wpt-status-aprob', ok ? 'ok' : 'fail', ok ? 'OK' : 'FAIL');
-        }
-
-        function wptLoadSample(type) {
-             const samples = {
-                 recv: `<?xml version="1.0" encoding="utf-8"?>
-<eCF>
-  <Encabezado>
-    <Emisor>
-      <RNCEmisor>132890638</RNCEmisor>
-    </Emisor>
-    <Comprador>
-      <RNCComprador>131234567</RNCComprador>
-    </Comprador>
-    <IdDoc>
-      <eNCF>E310000000001</eNCF>
-    </IdDoc>
-  </Encabezado>
-</eCF>`,
-                 aprob: `<?xml version="1.0" encoding="utf-8"?>
-<ACECF>
-  <AprobacionComercial>
-    <RNCEmisor>132890638</RNCEmisor>
-    <RNCComprador>131234567</RNCComprador>
-    <eNCF>E310000000001</eNCF>
-    <EstadoAprobacion>1</EstadoAprobacion>
-  </AprobacionComercial>
-</ACECF>`
-             };
-             document.getElementById(type === 'recv' ? 'wpt-inp-recv-xml' : 'wpt-inp-aprob-xml').value = samples[type];
-        }
         async function loadGlobalEmpresas() {
             try {
                 const res = await fetch('/api/empresas');
@@ -864,16 +628,14 @@
 
         // Init
         window.onload = async () => {
-            const initialPanel = new URLSearchParams(window.location.search).get('panel');
-            switchMainPanel(initialPanel || 'panel-ecf');
             await loadGlobalEmpresas();
             loadDocuments();
             loadRfceDocuments();
             loadSendLog();
-            setInterval(() => { 
-                loadDocuments(); 
-                loadRfceDocuments(); 
-                loadSendLog(); 
+            setInterval(() => {
+                loadDocuments();
+                loadRfceDocuments();
+                loadSendLog();
             }, 30000);
         };
     </script>

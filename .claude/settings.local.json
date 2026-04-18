@@ -1,7 +1,41 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(dotnet run *)",
+      "Bash(dotnet ef *)",
+      "Bash(dotnet build *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5000/api/empresas)",
+      "Bash(curl -v http://localhost:5000/api/empresas)",
+      "Bash(curl -v https://localhost:5001/api/empresas)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill /F /IM FacturacionDGII.Api.exe)",
+      "Bash(taskkill /F /PID 14408)",
+      "Bash(taskkill /F /T /IM FacturacionDGII.Api.exe)",
+      "Bash(taskkill /F /T /PID 14408)",
+      "Bash(powershell *)",
+      "Bash(taskkill *)",
+      "Bash(curl -s http://localhost:5184/empresas.html)",
+      "Bash(curl *)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\('Keys:', list\\(d[0].keys\\(\\)\\) if d else 'empty'\\); print\\('certificatePath:', d[0].get\\('certificatePath'\\) if d else 'N/A'\\)\")",
+      "Skill(update-config)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "agent",
+            "prompt": "Se acaba de modificar un archivo en el proyecto. Por favor, actualiza SESSIONS.md con la siguiente información:\n\n1. Lee SESSIONS.md para ver el formato existente\n2. Extrae de la conversación:\n   - Qué archivo se modificó (ruta completa)\n   - Por qué se modificó (qué tarea se estaba haciendo)\n   - Qué cambios específicos se hicieron\n3. Actualiza la entrada del día actual (YYYY-MM-DD) en SESSIONS.md:\n   - Si no existe, créala siguiendo el template\n   - Si existe, añade la nueva tarea/archivo modificado\n\nIMPORTANTE: Solo registrar cambios en archivos del proyecto (no .claude/, .git/, ni SESSIONS.md en sí).\n\nFormato de entrada:\n## YYYY-MM-DD\n\n### Tareas Realizadas\n- [descripción de la tarea]\n\n### Archivos Modificados\n- [archivo] - [descripción breve del cambio]\n\n### Decisiones Importantes\n- [si aplica]\n\n### Próximos Pasos\n- [si se mencionaron]",
+            "timeout": 60,
+            "async": true
+          }
+        ]
+      }
     ]
   }
 }

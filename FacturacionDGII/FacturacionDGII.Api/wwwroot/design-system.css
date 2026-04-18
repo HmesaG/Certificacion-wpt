@@ -1,0 +1,574 @@
+/* ═══════════════════════════════════════════════════════════════
+   ANTIGRAVITY DESIGN SYSTEM v2.0 - PREMIUM
+   Sistema de Diseño Unificado para Portal DGII
+   Soporta: Dark Mode (default) / Light Mode
+   Motor Visual: Glassmorphism, Micro-animations, Dynamic Gradients
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─────────────────────────────────────────────────────────────────
+   CSS Custom Properties - Variables Globales
+   ───────────────────────────────────────────────────────────────── */
+:root {
+  /* ================================================================
+     ESCALA DE COLORES PRIMARIOS
+     ================================================================ */
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-200: #bfdbfe;
+  --color-primary-300: #93c5fd;
+  --color-primary-400: #60a5fa;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-primary-800: #1e40af;
+  --color-primary-900: #1e3a8a;
+
+  /* ================================================================
+     ESCALA DE COLORES DE ESTADO
+     ================================================================ */
+  --color-success-50: #ecfdf5;
+  --color-success-100: #d1fae5;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  --color-danger-50: #fef2f2;
+  --color-danger-100: #fee2e2;
+  --color-danger-500: #ef4444;
+  --color-danger-600: #dc2626;
+  --color-danger-700: #b91c1c;
+
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-500: #3b82f6;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+
+  /* ================================================================
+     ESCALA DE GRISES (SLATE)
+     ================================================================ */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+
+  /* ================================================================
+     TIPOGRAFÍA
+     ================================================================ */
+  --font-family-primary: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 2rem;      /* 32px */
+  --font-size-4xl: 2.5rem;    /* 40px */
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+
+  --letter-spacing-tight: -0.025em;
+  --letter-spacing-normal: 0;
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  --letter-spacing-widest: 0.1em;
+
+  /* ================================================================
+     ESPACIADO (8px BASE)
+     ================================================================ */
+  --space-0: 0;
+  --space-1: 0.25rem;   /* 4px */
+  --space-2: 0.5rem;    /* 8px */
+  --space-3: 0.75rem;   /* 12px */
+  --space-4: 1rem;      /* 16px */
+  --space-5: 1.25rem;   /* 20px */
+  --space-6: 1.5rem;    /* 24px */
+  --space-8: 2rem;      /* 32px */
+  --space-10: 2.5rem;   /* 40px */
+  --space-12: 3rem;     /* 48px */
+  --space-16: 4rem;     /* 64px */
+
+  /* ================================================================
+     BORDES Y RADIO
+     ================================================================ */
+  --radius-none: 0;
+  --radius-sm: 0.25rem;   /* 4px */
+  --radius-md: 0.5rem;    /* 8px */
+  --radius-lg: 0.75rem;   /* 12px */
+  --radius-xl: 1rem;      /* 16px */
+  --radius-2xl: 1.25rem;  /* 20px */
+  --radius-full: 9999px;
+
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-thick: 4px;
+
+  /* ================================================================
+     SOMBRAS PREMIUM - Multi-layered depth system
+     ================================================================ */
+  --shadow-color: 220 3% 15%;
+  --shadow-strength: 1%;
+
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --shadow-premium: 0 32px 64px -12px rgba(0, 0, 0, 0.6);
+  --shadow-elevated: 0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-inner: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+  --shadow-glow-primary: 0 0 30px rgba(59, 130, 246, 0.4), 0 0 60px rgba(59, 130, 246, 0.2);
+  --shadow-glow-success: 0 0 30px rgba(16, 185, 129, 0.4), 0 0 60px rgba(16, 185, 129, 0.2);
+  --shadow-glow-danger: 0 0 30px rgba(239, 68, 68, 0.4), 0 0 60px rgba(239, 68, 68, 0.2);
+  --shadow-glow-warning: 0 0 30px rgba(245, 158, 11, 0.4), 0 0 60px rgba(245, 158, 11, 0.2);
+  --shadow-colored: 0 10px 40px -10px rgba(59, 130, 246, 0.5);
+
+  /* ================================================================
+     GLASSMORPHISM PREMIUM
+     ================================================================ */
+  --glass-bg-dark: rgba(15, 23, 42, 0.6);
+  --glass-bg-darker: rgba(2, 6, 23, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-light: rgba(255, 255, 255, 0.12);
+  --glass-blur: 20px;
+  --glass-blur-heavy: 40px;
+  --glass-blur-extreme: 60px;
+  --backdrop-blur: blur(var(--glass-blur));
+  --backdrop-blur-heavy: blur(var(--glass-blur-heavy));
+  --backdrop-blur-extreme: blur(var(--glass-blur-extreme));
+
+  /* ================================================================
+     GRADIENTES DINÁMICOS PREMIUM
+     ================================================================ */
+  --gradient-primary: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+  --gradient-success: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+  --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+  --gradient-danger: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  --gradient-dark: linear-gradient(180deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%);
+  --gradient-shine: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.1) 45%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.1) 55%,
+    transparent 60%
+  );
+  --gradient-mesh-1: radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.15) 0px, transparent 50%),
+                     radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 40%),
+                     radial-gradient(at 50% 50%, rgba(236, 72, 153, 0.05) 0px, transparent 60%);
+  --gradient-mesh-2: radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.12) 0px, transparent 50%),
+                     radial-gradient(at 0% 100%, rgba(59, 130, 246, 0.1) 0px, transparent 40%);
+
+  /* ================================================================
+     ANIMACIONES MICRO - Timing functions
+     ================================================================ */
+  --duration-instant: 0ms;
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 350ms;
+  --duration-slower: 500ms;
+  --duration-slowest: 800ms;
+
+  --ease-linear: linear;
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-elastic: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  --ease-smooth: cubic-bezier(0.45, 0, 0.55, 1);
+  --ease-dramatic: cubic-bezier(0.87, 0, 0.13, 1);
+
+
+  /* ================================================================
+     Z-INDEX SCALE
+     ================================================================ */
+  --z-hide: -1;
+  --z-base: 0;
+  --z-docked: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-banner: 300;
+  --z-overlay: 400;
+  --z-modal: 500;
+  --z-popover: 600;
+  --z-tooltip: 700;
+  --z-toast: 800;
+
+  /* ================================================================
+     LAYOUT
+     ================================================================ */
+  --sidebar-width: 280px;
+  --sidebar-width-collapsed: 80px;
+  --header-height: 72px;
+  --container-max-width: 1440px;
+  --content-max-width: 1200px;
+
+  /* ================================================================
+     EFECTOS
+     ================================================================ */
+  --glass-blur: 16px;
+  --glass-blur-heavy: 24px;
+  --backdrop-blur: blur(var(--glass-blur));
+  --backdrop-blur-heavy: blur(var(--glass-blur-heavy));
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME: DARK MODE (Premium Interstellar Glass)
+   ═══════════════════════════════════════════════════════════════ */
+:root,
+[data-theme="dark"] {
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Superficies (Glassmorphism Core)
+     --------------------------------------------------------------- */
+  /* Fondo general vibrante y profundo */
+  --color-bg-canvas: #060b19; /* Ultra dark navy */
+  
+  /* Superficies translúcidas */
+  --color-bg-surface: rgba(10, 15, 36, 0.6);
+  --color-bg-elevated: rgba(15, 23, 42, 0.7);
+  --color-bg-overlay: rgba(6, 11, 25, 0.95);
+  --color-bg-glass: rgba(15, 23, 42, 0.65);
+  
+  /* Tarjetas con un leve tinte brillante para el efecto cristal */
+  --color-bg-card: rgba(16, 25, 53, 0.45);
+  
+  /* Estados interactivos sobre cristal */
+  --color-bg-muted: rgba(255, 255, 255, 0.03);
+  --color-bg-hover: rgba(255, 255, 255, 0.08);
+  --color-bg-active: rgba(255, 255, 255, 0.12);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Texto
+     --------------------------------------------------------------- */
+  --color-text-primary: var(--color-slate-50);
+  --color-text-secondary: var(--color-slate-400);
+  --color-text-tertiary: var(--color-slate-500);
+  --color-text-disabled: var(--color-slate-600);
+  --color-text-inverse: var(--color-slate-950);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Bordes
+     --------------------------------------------------------------- */
+  --color-border-default: rgba(148, 163, 184, 0.12);
+  --color-border-hover: rgba(59, 130, 246, 0.35); /* Brighter edge */
+  --color-border-focus: rgba(96, 165, 250, 0.6); /* Soft blue glow */
+  --color-border-error: rgba(239, 68, 68, 0.6);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Primarios
+     --------------------------------------------------------------- */
+  --color-primary-default: #3b82f6;
+  --color-primary-hover: #60a5fa;
+  --color-primary-active: #2563eb;
+  --color-primary-muted: rgba(59, 130, 246, 0.15);
+  --color-primary-subtle: rgba(59, 130, 246, 0.08);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Estados
+     --------------------------------------------------------------- */
+  --color-success-default: var(--color-success-500);
+  --color-success-bg: rgba(16, 185, 129, 0.1);
+  --color-success-border: rgba(16, 185, 129, 0.3);
+
+  --color-warning-default: var(--color-warning-500);
+  --color-warning-bg: rgba(245, 158, 11, 0.1);
+  --color-warning-border: rgba(245, 158, 11, 0.3);
+
+  --color-danger-default: var(--color-danger-500);
+  --color-danger-bg: rgba(239, 68, 68, 0.1);
+  --color-danger-border: rgba(239, 68, 68, 0.3);
+
+  --color-info-default: var(--color-info-500);
+  --color-info-bg: rgba(59, 130, 246, 0.1);
+  --color-info-border: rgba(59, 130, 246, 0.3);
+
+  /* ---------------------------------------------------------------
+     Sombras Específicas del Tema
+     --------------------------------------------------------------- */
+  --shadow-theme-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-theme-md: 0 10px 15px -3px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-theme-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* ---------------------------------------------------------------
+     Fondos con Gradiente Premium - Mesh gradient system
+     --------------------------------------------------------------- */
+  --bg-gradient-radial: 
+      radial-gradient(ellipse at top left, rgba(76, 29, 149, 0.25) 0%, transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(30, 58, 138, 0.3) 0%, transparent 60%),
+      radial-gradient(ellipse at center right, rgba(16, 25, 53, 0.5) 0%, transparent 40%),
+      radial-gradient(at 50% 0%, rgba(30, 41, 59, 0.5) 0px, transparent 60%);
+
+  /* ---------------------------------------------------------------
+     Variables de Componentes Específicos - Premium Glassmorphism
+     --------------------------------------------------------------- */
+  --sidebar-bg: rgba(6, 11, 25, 0.5);
+  --sidebar-backdrop: var(--backdrop-blur);
+  --sidebar-border: rgba(255, 255, 255, 0.05);
+  --sidebar-text: var(--color-text-secondary);
+  --sidebar-text-active: #ffffff;
+  --sidebar-icon-bg: rgba(255, 255, 255, 0.04);
+  --sidebar-icon-bg-active: rgba(59, 130, 246, 0.25);
+
+  --input-bg: rgba(15, 23, 42, 0.8);
+  --input-bg-focus: rgba(15, 23, 42, 0.95);
+  --input-border: var(--color-border-default);
+  --input-border-focus: var(--color-primary-500);
+
+  --button-primary-bg: var(--color-primary-500);
+  --button-primary-bg-hover: var(--color-primary-600);
+  --button-primary-shadow: var(--shadow-glow-primary);
+
+  --table-header-bg: var(--glass-bg-dark);
+  --table-row-hover: rgba(255, 255, 255, 0.03);
+
+  --card-bg: rgba(16, 25, 53, 0.5);
+  --card-border: rgba(255, 255, 255, 0.05);
+  --card-shadow: var(--shadow-theme-lg);
+  --card-backdrop: var(--backdrop-blur);
+
+  --modal-overlay: rgba(0, 0, 0, 0.8);
+  --modal-bg: var(--color-slate-900);
+
+  --tooltip-bg: var(--color-slate-800);
+  --tooltip-text: var(--color-text-primary);
+
+  --scrollbar-thumb: var(--color-slate-600);
+  --scrollbar-thumb-hover: var(--color-slate-500);
+  --scrollbar-track: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME: LIGHT MODE
+   ═══════════════════════════════════════════════════════════════ */
+[data-theme="light"] {
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Superficies
+     --------------------------------------------------------------- */
+  --color-bg-canvas: var(--color-slate-100);
+  --color-bg-surface: var(--color-slate-50);
+  --color-bg-elevated: #ffffff;
+  --color-bg-overlay: rgba(248, 250, 252, 0.98);
+  --color-bg-glass: rgba(255, 255, 255, 0.85);
+  --color-bg-card: #ffffff;
+  --color-bg-muted: rgba(15, 23, 42, 0.04);
+  --color-bg-hover: rgba(15, 23, 42, 0.06);
+  --color-bg-active: rgba(15, 23, 42, 0.08);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Texto
+     --------------------------------------------------------------- */
+  --color-text-primary: var(--color-slate-900);
+  --color-text-secondary: var(--color-slate-600);
+  --color-text-tertiary: var(--color-slate-500);
+  --color-text-disabled: var(--color-slate-400);
+  --color-text-inverse: var(--color-slate-50);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Bordes
+     --------------------------------------------------------------- */
+  --color-border-default: rgba(15, 23, 42, 0.08);
+  --color-border-hover: rgba(15, 23, 42, 0.15);
+  --color-border-focus: var(--color-primary-500);
+  --color-border-error: var(--color-danger-500);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Primarios
+     --------------------------------------------------------------- */
+  --color-primary-default: var(--color-primary-600);
+  --color-primary-hover: var(--color-primary-700);
+  --color-primary-active: var(--color-primary-800);
+  --color-primary-muted: rgba(37, 99, 235, 0.1);
+  --color-primary-subtle: rgba(37, 99, 235, 0.05);
+
+  /* ---------------------------------------------------------------
+     Colores Semánticos - Estados (ligeramente ajustados)
+     --------------------------------------------------------------- */
+  --color-success-default: var(--color-success-600);
+  --color-success-bg: rgba(16, 185, 129, 0.08);
+  --color-success-border: rgba(16, 185, 129, 0.25);
+
+  --color-warning-default: var(--color-warning-600);
+  --color-warning-bg: rgba(245, 158, 11, 0.08);
+  --color-warning-border: rgba(245, 158, 11, 0.25);
+
+  --color-danger-default: var(--color-danger-600);
+  --color-danger-bg: rgba(239, 68, 68, 0.08);
+  --color-danger-border: rgba(239, 68, 68, 0.25);
+
+  --color-info-default: var(--color-info-600);
+  --color-info-bg: rgba(37, 99, 235, 0.08);
+  --color-info-border: rgba(37, 99, 235, 0.25);
+
+  /* ---------------------------------------------------------------
+     Sombras Específicas del Tema (más suaves en light)
+     --------------------------------------------------------------- */
+  --shadow-theme-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --shadow-theme-md: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+  --shadow-theme-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+
+  /* ---------------------------------------------------------------
+     Fondos con Gradiente
+     --------------------------------------------------------------- */
+  --bg-gradient-radial: radial-gradient(at 0% 0%, rgba(255, 255, 255, 0.8) 0px, transparent 50%),
+                        radial-gradient(at 100% 100%, rgba(241, 245, 249, 0.8) 0px, transparent 50%);
+
+  /* ---------------------------------------------------------------
+     Variables de Componentes Específicos - Light Mode Glass
+     --------------------------------------------------------------- */
+  --sidebar-bg: rgba(255, 255, 255, 0.85);
+  --sidebar-backdrop: var(--backdrop-blur);
+  --sidebar-border: rgba(15, 23, 42, 0.06);
+  --sidebar-text: var(--color-slate-600);
+  --sidebar-text-active: var(--color-slate-900);
+  --sidebar-icon-bg: rgba(15, 23, 42, 0.04);
+  --sidebar-icon-bg-active: rgba(59, 130, 246, 0.12);
+
+  --input-bg: #ffffff;
+  --input-bg-focus: #ffffff;
+  --input-border: var(--color-border-default);
+  --input-border-focus: var(--color-primary-500);
+
+  --button-primary-bg: var(--color-primary-600);
+  --button-primary-bg-hover: var(--color-primary-700);
+  --button-primary-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.35);
+
+  --table-header-bg: rgba(15, 23, 42, 0.02);
+  --table-row-hover: rgba(15, 23, 42, 0.03);
+
+  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-border: rgba(15, 23, 42, 0.06);
+  --card-shadow: 0 4px 24px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --card-backdrop: blur(8px);
+
+  --modal-overlay: rgba(15, 23, 42, 0.5);
+  --modal-bg: #ffffff;
+
+  --tooltip-bg: var(--color-slate-800);
+  --tooltip-text: var(--color-slate-50);
+
+  --scrollbar-thumb: var(--color-slate-400);
+  --scrollbar-thumb-hover: var(--color-slate-500);
+  --scrollbar-track: transparent;
+
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILIDADES DE TEMA
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Transición suave entre temas */
+.theme-transition,
+.theme-transition * {
+  transition: background-color var(--duration-normal) var(--ease-in-out),
+              color var(--duration-normal) var(--ease-in-out),
+              border-color var(--duration-normal) var(--ease-in-out),
+              box-shadow var(--duration-normal) var(--ease-in-out) !important;
+}
+
+/* Forzar modo oscuro (para componentes específicos) */
+.force-dark {
+  --color-bg-canvas: var(--color-slate-950);
+  --color-bg-surface: var(--color-slate-900);
+  --color-bg-elevated: var(--color-slate-800);
+  --color-bg-card: rgba(30, 41, 59, 0.7);
+  --color-text-primary: var(--color-slate-50);
+  --color-text-secondary: var(--color-slate-400);
+  --color-border-default: rgba(148, 163, 184, 0.12);
+}
+
+/* Forzar modo claro (para componentes específicos) */
+.force-light {
+  --color-bg-canvas: var(--color-slate-100);
+  --color-bg-surface: var(--color-slate-50);
+  --color-bg-elevated: #ffffff;
+  --color-bg-card: #ffffff;
+  --color-text-primary: var(--color-slate-900);
+  --color-text-secondary: var(--color-slate-600);
+  --color-border-default: rgba(15, 23, 42, 0.08);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RESPONSIVE BREAKPOINTS (Referencia)
+   ═══════════════════════════════════════════════════════════════ */
+/*
+   sm: 640px
+   md: 768px
+   lg: 1024px
+   xl: 1280px
+   2xl: 1536px
+*/
+
+/* ═══════════════════════════════════════════════════════════════
+   PRINT STYLES
+   ═══════════════════════════════════════════════════════════════ */
+@media print {
+  :root {
+    --color-bg-canvas: #ffffff;
+    --color-bg-surface: #ffffff;
+    --color-text-primary: #000000;
+    --color-text-secondary: #333333;
+    --color-border-default: #cccccc;
+  }
+
+  .no-print,
+  .theme-toggle,
+  .sidebar,
+  .btn:not(.btn-print) {
+    display: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   REDUCED MOTION
+   ═══════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HIGH CONTRAST MODE
+   ═══════════════════════════════════════════════════════════════ */
+@media (prefers-contrast: high) {
+  :root {
+    --color-border-default: currentColor;
+    --shadow-theme-sm: none;
+    --shadow-theme-md: none;
+    --shadow-theme-lg: none;
+  }
+}
