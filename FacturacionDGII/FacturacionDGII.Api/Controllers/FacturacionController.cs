@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models.ECF;
 using FacturacionDGII.Core.Models;
+using FacturacionDGII.Api.Helpers;
 using FacturacionDGII.Infrastructure.Data;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ using Newtonsoft.Json.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Options;
 
 namespace FacturacionDGII.Api.Controllers
 {
@@ -30,6 +32,8 @@ namespace FacturacionDGII.Api.Controllers
         private readonly ISendLogService _sendLogService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IDgiiXmlSigner _xmlSigner;
+        private readonly DgiiOptions _dgiiOptions;
+        private readonly ILogger<FacturacionController> _logger;
 
         public FacturacionController(
             IECFService ecfService, 
@@ -39,7 +43,9 @@ namespace FacturacionDGII.Api.Controllers
             IRfceDocumentService rfceDocumentService,
             ISendLogService sendLogService,
             IHttpClientFactory httpClientFactory,
-            IDgiiXmlSigner xmlSigner)
+            IDgiiXmlSigner xmlSigner,
+            IOptions<DgiiOptions> dgiiOptions,
+            ILogger<FacturacionController> logger)
         {
             _ecfService = ecfService;
             _context = context;
@@ -49,6 +55,8 @@ namespace FacturacionDGII.Api.Controllers
             _sendLogService = sendLogService;
             _httpClientFactory = httpClientFactory;
             _xmlSigner = xmlSigner;
+            _dgiiOptions = dgiiOptions.Value;
+            _logger = logger;
         }
     
         [HttpGet("documents")]
@@ -221,6 +229,7 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpDelete("all")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> DeleteAll()
         {
             // Use TRUNCATE to quickly delete all and reset IDENTITY seed
@@ -259,6 +268,7 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpDelete("send-log")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> ClearSendLog()
         {
             await _sendLogService.ClearAsync();
@@ -299,7 +309,7 @@ namespace FacturacionDGII.Api.Controllers
                 foreach (var ecf in ecfList)
                 {
                     // Intentar resolver EmpresaId por RNC si no viene explícito
-                    var currentEmpresaId = empresaId;
+                    var currentEmpresaId = await ResolveEmpresaIdForEcfAsync(ecf, empresaId);
                     if (!currentEmpresaId.HasValue)
                     {
                         var rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
@@ -329,9 +339,14 @@ namespace FacturacionDGII.Api.Controllers
                     processedCount
                 });
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
                 return BadRequest(new { error = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error processing ECF Excel file");
+                return ApiErrorResponses.BadRequest(this, "No se pudo procesar el Excel de documentos ECF.");
             }
             finally
             {
@@ -366,7 +381,8 @@ namespace FacturacionDGII.Api.Controllers
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message });
+                _logger.LogError(ex, "Error processing RFCE Excel file");
+                return ApiErrorResponses.BadRequest(this, "No se pudo procesar el Excel de documentos RFCE.");
             }
             finally
             {
@@ -388,12 +404,15 @@ namespace FacturacionDGII.Api.Controllers
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message });
+                _logger.LogError(ex, "Error sending single document");
+                return ApiErrorResponses.BadRequest(this, "No se pudo enviar el documento ECF.");
             }
         }
 
         private async Task<EcfDocument> ProcessSingleEcf(EcfBase ecf, int? empresaId = null)
         {
+            empresaId = await ResolveEmpresaIdForEcfAsync(ecf, empresaId);
+
             // 1. Generate XML (native)
             string xmlContent = _ecfService.GenerateXml(ecf);
 
@@ -409,7 +428,7 @@ namespace FacturacionDGII.Api.Controllers
             }
 
             // 3. Save to Storage (organized by RNC and Document Type)
-            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor") ?? "";
             string filePath = await _storageService.SaveXmlAsync(
                 fileName,
                 response.SignedXml,
@@ -419,7 +438,7 @@ namespace FacturacionDGII.Api.Controllers
             // 4. Persistence
             var doc = new EcfDocument
             {
-                NCF = GetNestedString(ecf, "Encabezado.IdDoc.eNCF"),
+                NCF = GetNestedString(ecf, "Encabezado.IdDoc.eNCF") ?? "",
                 FileName = fileName,
                 FilePath = filePath,
                 TrackId = response.TrackId,
@@ -464,7 +483,8 @@ namespace FacturacionDGII.Api.Controllers
                 TrackId = doc.TrackId,
                 Message = string.IsNullOrWhiteSpace(doc.TrackId)
                     ? "Documento enviado a DGII."
-                    : $"Documento enviado a DGII. TrackID: {doc.TrackId}"
+                    : $"Documento enviado. TrackID: {doc.TrackId}",
+                EmpresaId = doc.EmpresaId
             });
             return doc;
         }
@@ -714,10 +734,11 @@ namespace FacturacionDGII.Api.Controllers
 
             var content = await System.IO.File.ReadAllTextAsync(doc.FilePath);
             var normalizedXml = NormalizeStoredXml(content);
+            var rncEmisor = doc.RncEmisor ?? "";
             var regeneratedPath = await _storageService.SaveXmlAsync(
-                doc.FileName ?? $"{doc.RncEmisor}{doc.NCF}.xml",
+                doc.FileName ?? $"{rncEmisor}{doc.NCF}.xml",
                 normalizedXml,
-                doc.RncEmisor,
+                rncEmisor,
                 DocumentType.ECF_Signed);
 
             doc.FilePath = regeneratedPath;
@@ -735,13 +756,15 @@ namespace FacturacionDGII.Api.Controllers
 
         private async Task<EcfDocument> CreateLocalEcf(EcfBase ecf, int? empresaId = null)
         {
+            empresaId = await ResolveEmpresaIdForEcfAsync(ecf, empresaId);
+
             string unsignedXml = _ecfService.GenerateXml(ecf);
             // Si hay empresaId, firmar con ese certificado específicamente
             string signedXml = empresaId.HasValue
                 ? _xmlSigner.Sign(unsignedXml, empresaId.Value)
                 : _ecfService.SignXml(unsignedXml);
 
-            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+            string rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor") ?? "";
             string fileName = $"{rncEmisor}{GetNestedString(ecf, "Encabezado.IdDoc.eNCF")}.xml";
 
             // Nueva estructura: Empresas/{RNC}/ECFs/Signed/
@@ -753,7 +776,7 @@ namespace FacturacionDGII.Api.Controllers
 
             var doc = new EcfDocument
             {
-                NCF = GetNestedString(ecf, "Encabezado.IdDoc.eNCF"),
+                NCF = GetNestedString(ecf, "Encabezado.IdDoc.eNCF") ?? "",
                 FileName = fileName,
                 FilePath = filePath,
                 Status = "Local",
@@ -790,6 +813,42 @@ namespace FacturacionDGII.Api.Controllers
             return doc;
         }
 
+        private async Task<int?> ResolveEmpresaIdForEcfAsync(EcfBase ecf, int? requestedEmpresaId = null)
+        {
+            string? rncEmisor = GetNestedString(ecf, "Encabezado.Emisor.RNCEmisor");
+            if (string.IsNullOrWhiteSpace(rncEmisor))
+            {
+                return requestedEmpresaId;
+            }
+
+            var empresaByRnc = await _context.Empresas
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Rnc == rncEmisor && e.Activa);
+
+            if (requestedEmpresaId.HasValue && requestedEmpresaId.Value > 0)
+            {
+                var requestedEmpresa = await _context.Empresas
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(e => e.Id == requestedEmpresaId.Value && e.Activa);
+
+                if (requestedEmpresa == null)
+                {
+                    throw new InvalidOperationException($"La empresa seleccionada ({requestedEmpresaId.Value}) no existe o esta inactiva.");
+                }
+
+                if (empresaByRnc != null && requestedEmpresa.Id != empresaByRnc.Id)
+                {
+                    throw new InvalidOperationException(
+                        $"El RNC emisor {rncEmisor} no pertenece a la empresa seleccionada ({requestedEmpresa.RazonSocial}). " +
+                        $"Corresponde a {empresaByRnc.RazonSocial}. Revise la empresa activa o el Excel antes de continuar.");
+                }
+
+                return requestedEmpresa.Id;
+            }
+
+            return empresaByRnc?.Id;
+        }
+
         private async Task<SendResult> SendLocalDocumentAsync(EcfDocument doc)
         {
             if (string.IsNullOrWhiteSpace(doc.FilePath) || !System.IO.File.Exists(doc.FilePath))
@@ -806,7 +865,7 @@ namespace FacturacionDGII.Api.Controllers
                 doc.FilePath = await _storageService.SaveXmlAsync(
                     doc.FileName!,
                     xmlContent,
-                    doc.RncEmisor,
+                    doc.RncEmisor ?? "",
                     DocumentType.ECF_Signed);
             }
 
@@ -986,7 +1045,8 @@ namespace FacturacionDGII.Api.Controllers
                 Status = status,
                 Approved = approved,
                 TrackId = doc.TrackId,
-                Message = message
+                Message = message,
+                EmpresaId = doc.EmpresaId
             };
         }
 
@@ -1001,7 +1061,8 @@ namespace FacturacionDGII.Api.Controllers
                 Status = status,
                 Approved = approved,
                 TrackId = doc.TrackId,
-                Message = message
+                Message = message,
+                EmpresaId = doc.EmpresaId
             };
         }
 
@@ -1092,7 +1153,7 @@ namespace FacturacionDGII.Api.Controllers
             return null;
         }
 
-        private static bool IsManualB2CNcf(string? ncf)
+        private bool IsManualB2CNcf(string? ncf)
         {
             if (string.IsNullOrWhiteSpace(ncf))
             {
@@ -1100,10 +1161,15 @@ namespace FacturacionDGII.Api.Controllers
             }
 
             ncf = ncf.Trim();
-            return ncf.Equals("E320000000011", StringComparison.OrdinalIgnoreCase)
-                || ncf.Equals("E320000000012", StringComparison.OrdinalIgnoreCase)
-                || ncf.Equals("E320000000014", StringComparison.OrdinalIgnoreCase)
-                || ncf.Equals("E320000000015", StringComparison.OrdinalIgnoreCase);
+            
+            // HAL-003: Usar configuración dinámica en lugar de hardcode
+            if (_dgiiOptions.B2cNcfList != null && _dgiiOptions.B2cNcfList.Any())
+            {
+                return _dgiiOptions.B2cNcfList.Any(x => x.Equals(ncf, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // Ya no hay fallback hardcodeado. Si la lista está vacía, no se considera manual B2C.
+            return false;
         }
 
         [HttpGet("status/{trackId}")]
@@ -1127,68 +1193,14 @@ namespace FacturacionDGII.Api.Controllers
                 }
                 catch
                 {
-                    return Ok(new { rawResponse = response });
+                    return Ok(new { message = "Se recibio una respuesta de DGII en un formato no reconocido." });
                 }
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { error = ex.Message });
+                _logger.LogError(ex, "Error checking status for trackId {TrackId}", trackId);
+                return ApiErrorResponses.StatusCode(this, 500, "No se pudo consultar el estado del documento en DGII.");
             }
         }
-
-        [HttpPost("proxy-wpt")]
-        public async Task<IActionResult> ProxyWpt([FromBody] WptProxyRequest request)
-        {
-            if (request == null || string.IsNullOrWhiteSpace(request.Url))
-                return BadRequest(new { error = "Petición proxy inválida." });
-
-            try
-            {
-                var client = _httpClientFactory.CreateClient();
-                // Add a timeout
-                client.Timeout = TimeSpan.FromSeconds(30);
-                
-                var req = new HttpRequestMessage(new HttpMethod(request.Method), request.Url);
-
-                if (request.Headers != null)
-                {
-                    foreach (var header in request.Headers)
-                    {
-                        if (header.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (AuthenticationHeaderValue.TryParse(header.Value, out var auth))
-                                req.Headers.Authorization = auth;
-                        }
-                        else
-                        {
-                            req.Headers.TryAddWithoutValidation(header.Key, header.Value);
-                        }
-                    }
-                }
-
-                if (!string.IsNullOrWhiteSpace(request.Body))
-                {
-                    req.Content = new StringContent(request.Body, Encoding.UTF8, "application/json");
-                }
-
-                var res = await client.SendAsync(req);
-                var content = await res.Content.ReadAsStringAsync();
-
-                var contentType = res.Content.Headers.ContentType?.ToString() ?? "text/plain";
-                return StatusCode((int)res.StatusCode, content);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { error = $"Proxy error: {ex.Message}", stack = ex.StackTrace });
-            }
-        }
-    }
-
-    public class WptProxyRequest
-    {
-        public string Method { get; set; } = "GET";
-        public string Url { get; set; } = string.Empty;
-        public Dictionary<string, string>? Headers { get; set; }
-        public string? Body { get; set; }
     }
 }

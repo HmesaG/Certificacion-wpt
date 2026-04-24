@@ -5,8 +5,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
+using FacturacionDGII.Api.Helpers;
+using FacturacionDGII.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
+
+using Microsoft.Extensions.Logging;
 
 namespace FacturacionDGII.Api.Controllers
 {
@@ -17,21 +21,28 @@ namespace FacturacionDGII.Api.Controllers
         private readonly IAcecfDocumentService _acecfService;
         private readonly IECFService _ecfService;
         private readonly ISendLogService _sendLogService;
+        private readonly ApplicationDbContext _context;
+        private readonly ILogger<AprobacionComercialController> _logger;
 
         public AprobacionComercialController(
             IAcecfDocumentService acecfService,
             IECFService ecfService,
-            ISendLogService sendLogService)
+            ISendLogService sendLogService,
+            ApplicationDbContext context,
+            ILogger<AprobacionComercialController> logger)
         {
             _acecfService = acecfService;
             _ecfService = ecfService;
             _sendLogService = sendLogService;
+            _context = context;
+            _logger = logger;
         }
 
         [HttpGet("documents")]
-        public async Task<IActionResult> GetDocuments()
+        public async Task<IActionResult> GetDocuments([FromQuery] int? empresaId = null)
         {
-            var docs = await _acecfService.ListAsync();
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var docs = await _acecfService.ListAsync(scope?.Rnc);
             return Ok(docs.OrderBy(d => d.Sequence));
         }
 
@@ -68,14 +79,16 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpDelete("all")]
-        public async Task<IActionResult> ClearAll()
+        [RequireAdminApiKey]
+        public async Task<IActionResult> ClearAll([FromQuery] int? empresaId = null)
         {
-            int deleted = await _acecfService.ClearAsync();
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            int deleted = await _acecfService.ClearAsync(scope?.Rnc);
             return Ok(new { message = "Documentos ACECF eliminados.", deleted });
         }
 
         [HttpPost("process-excel")]
-        public async Task<IActionResult> ProcessExcel(IFormFile file)
+        public async Task<IActionResult> ProcessExcel(IFormFile file, [FromQuery] int? empresaId = null)
         {
             if (file == null || file.Length == 0)
             {
@@ -90,12 +103,14 @@ namespace FacturacionDGII.Api.Controllers
                     await file.CopyToAsync(stream);
                 }
 
-                int generated = await _acecfService.GenerateFromExcelAsync(tempPath);
+                var scope = await ResolveEmpresaScopeAsync(empresaId);
+                int generated = await _acecfService.GenerateFromExcelAsync(tempPath, scope?.Rnc);
                 return Ok(new { message = $"Generados {generated} documentos ACECF.", generatedCount = generated });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message });
+                _logger.LogError(ex, "Error processing commercial approval Excel");
+                return ApiErrorResponses.BadRequest(this, "No se pudo procesar el Excel de aprobaciones comerciales.");
             }
             finally
             {
@@ -119,11 +134,12 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("sign/{encf}")]
-        public async Task<IActionResult> Sign(string encf)
+        public async Task<IActionResult> Sign(string encf, [FromQuery] int? empresaId = null)
         {
             try
             {
-                var doc = await _acecfService.SignAsync(encf);
+                var scope = await ResolveEmpresaScopeAsync(empresaId);
+                var doc = await _acecfService.SignAsync(encf, scope?.Rnc);
                 return Ok(new
                 {
                     doc.ENcf,
@@ -134,14 +150,16 @@ namespace FacturacionDGII.Api.Controllers
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message });
+                _logger.LogError(ex, "Error signing ACECF document {Encf}", encf);
+                return ApiErrorResponses.BadRequest(this, "No se pudo firmar el documento ACECF.");
             }
         }
 
         [HttpPost("sign-all")]
-        public async Task<IActionResult> SignAll()
+        public async Task<IActionResult> SignAll([FromQuery] int? empresaId = null)
         {
-            var docs = await _acecfService.ListAsync();
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var docs = await _acecfService.ListAsync(scope?.Rnc);
             int signedCount = 0;
             int failedCount = 0;
             var results = new List<object>();
@@ -150,14 +168,15 @@ namespace FacturacionDGII.Api.Controllers
             {
                 try
                 {
-                    var signed = await _acecfService.SignAsync(doc.ENcf);
+                    var signed = await _acecfService.SignAsync(doc.ENcf, scope?.Rnc);
                     signedCount++;
                     results.Add(new { encf = signed.ENcf, success = true, status = signed.Status, message = signed.Message });
                 }
                 catch (Exception ex)
                 {
+                    _logger.LogError(ex, "Error signing ACECF document {Encf} in batch", doc.ENcf);
                     failedCount++;
-                    results.Add(new { encf = doc.ENcf, success = false, message = ex.Message });
+                    results.Add(new { encf = doc.ENcf, success = false, message = "No se pudo firmar el documento ACECF." });
                 }
             }
 
@@ -165,9 +184,10 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("send/{encf}")]
-        public async Task<IActionResult> Send(string encf)
+        public async Task<IActionResult> Send(string encf, [FromQuery] int? empresaId = null)
         {
-            var outcome = await SendDocumentAsync(encf, "acecf-send");
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var outcome = await SendDocumentAsync(encf, "acecf-send", scope?.Rnc);
             if (!outcome.Success)
             {
                 return BadRequest(new { error = outcome.ErrorMessage });
@@ -177,16 +197,17 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("send-all")]
-        public async Task<IActionResult> SendAll()
+        public async Task<IActionResult> SendAll([FromQuery] int? empresaId = null)
         {
-            var docs = await _acecfService.ListAsync();
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var docs = await _acecfService.ListAsync(scope?.Rnc);
             int sentCount = 0;
             int failedCount = 0;
             var results = new List<object>();
 
             foreach (var doc in docs)
             {
-                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-send-all");
+                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-send-all", scope?.Rnc);
                 if (outcome.Success)
                 {
                     sentCount++;
@@ -203,9 +224,10 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("resend-rejected")]
-        public async Task<IActionResult> ResendRejected()
+        public async Task<IActionResult> ResendRejected([FromQuery] int? empresaId = null)
         {
-            var docs = (await _acecfService.ListAsync())
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var docs = (await _acecfService.ListAsync(scope?.Rnc))
                 .Where(d => string.Equals(d.Status, "Rechazado", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(d.EstadoRespuestaDGII, "Rechazado", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(d.CodigoRespuestaDGII, "2", StringComparison.OrdinalIgnoreCase))
@@ -217,7 +239,7 @@ namespace FacturacionDGII.Api.Controllers
 
             foreach (var doc in docs)
             {
-                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-resend");
+                var outcome = await SendDocumentAsync(doc.ENcf, "acecf-resend", scope?.Rnc);
                 if (outcome.Success)
                 {
                     resentCount++;
@@ -234,9 +256,10 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("status/{encf}")]
-        public async Task<IActionResult> GetStatus(string encf)
+        public async Task<IActionResult> GetStatus(string encf, [FromQuery] int? empresaId = null)
         {
-            var doc = await _acecfService.GetByEncfAsync(encf);
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var doc = await _acecfService.GetByEncfAsync(encf, scope?.Rnc);
             if (doc == null)
             {
                 return NotFound(new { error = "Documento ACECF no encontrado." });
@@ -251,19 +274,20 @@ namespace FacturacionDGII.Api.Controllers
                     codigo = doc.CodigoRespuestaDGII,
                     estado = doc.EstadoRespuestaDGII,
                     message = doc.Message ?? "La respuesta de aprobacion comercial no expone TrackId en este documento.",
-                    rawResponse = doc.RawResponse
+                    rawResponseAvailable = !string.IsNullOrWhiteSpace(doc.RawResponse)
                 });
             }
 
             try
             {
-                string token = await _ecfService.GetToken();
+                var resolvedEmpresaId = ResolveEmpresaIdByRnc(doc.RncEmisor);
+                string token = await _ecfService.GetToken(resolvedEmpresaId);
                 if (string.IsNullOrWhiteSpace(token))
                 {
                     return BadRequest(new { error = "No fue posible obtener token DGII." });
                 }
 
-                string response = await _ecfService.CheckStatus(token, doc.TrackId);
+                string response = await _ecfService.CheckStatus(token, doc.TrackId, resolvedEmpresaId);
                 if (string.IsNullOrWhiteSpace(response))
                 {
                     return BadRequest(new { error = "No se obtuvo respuesta de consulta de estado." });
@@ -276,7 +300,7 @@ namespace FacturacionDGII.Api.Controllers
                 doc.Message = dgiiResult.DisplayMessage ?? doc.Message;
                 doc.RawResponse = response;
                 await _acecfService.SaveAsync(doc);
-                await AppendLogAsync(doc, "acecf-status", doc.Status, doc.Message);
+                await AppendLogAsync(doc, "acecf-status", doc.Status, doc.Message, resolvedEmpresaId);
 
                 return Ok(new
                 {
@@ -285,32 +309,40 @@ namespace FacturacionDGII.Api.Controllers
                     codigo = doc.CodigoRespuestaDGII,
                     estado = doc.EstadoRespuestaDGII,
                     message = doc.Message,
-                    rawResponse = doc.RawResponse
+                    rawResponseAvailable = !string.IsNullOrWhiteSpace(doc.RawResponse)
                 });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message });
+                _logger.LogError(ex, "Error checking status for ACECF document {Encf}", encf);
+                return ApiErrorResponses.BadRequest(this, "No se pudo consultar el estado del documento ACECF.");
             }
         }
 
         [HttpGet("send-log")]
-        public async Task<IActionResult> GetSendLog()
+        public async Task<IActionResult> GetSendLog([FromQuery] int? empresaId = null)
         {
             var entries = await _sendLogService.GetEntriesAsync();
+            var scope = await ResolveEmpresaScopeAsync(empresaId);
+            var allowedNcfs = scope == null
+                ? null
+                : (await _acecfService.ListAsync(scope.Rnc))
+                    .Select(doc => doc.ENcf)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var filtered = entries
                 .Where(entry => !string.IsNullOrWhiteSpace(entry.Channel) && entry.Channel.StartsWith("acecf", StringComparison.OrdinalIgnoreCase))
+                .Where(entry => allowedNcfs == null || (!string.IsNullOrWhiteSpace(entry.NCF) && allowedNcfs.Contains(entry.NCF)))
                 .OrderBy(e => e.Sequence)
                 .ToList();
 
             return Ok(filtered);
         }
 
-        private async Task<(bool Success, string? ErrorMessage, object? Payload)> SendDocumentAsync(string encf, string channel)
+        private async Task<(bool Success, string? ErrorMessage, object? Payload)> SendDocumentAsync(string encf, string channel, string? rncEmisor = null)
         {
             try
             {
-                var doc = await _acecfService.GetByEncfAsync(encf);
+                var doc = await _acecfService.GetByEncfAsync(encf, rncEmisor);
                 if (doc == null)
                 {
                     return (false, "Documento ACECF no encontrado.", null);
@@ -318,11 +350,12 @@ namespace FacturacionDGII.Api.Controllers
 
                 if (string.IsNullOrWhiteSpace(doc.SignedFilePath) || !System.IO.File.Exists(doc.SignedFilePath))
                 {
-                    doc = await _acecfService.SignAsync(doc.ENcf);
+                    doc = await _acecfService.SignAsync(doc.ENcf, rncEmisor);
                 }
 
                 string signedXml = await System.IO.File.ReadAllTextAsync(doc.SignedFilePath!);
-                var response = await _ecfService.SendSignedAprobacionComercial(signedXml, doc.SignedFileName ?? doc.FileName);
+                var empresaId = ResolveEmpresaIdByRnc(doc.RncEmisor);
+                var response = await _ecfService.SendSignedAprobacionComercial(signedXml, doc.SignedFileName ?? doc.FileName, empresaId);
                 var dgiiResult = ParseDgiiResponse(response.RawResponse);
 
                 bool finalSuccess = response.IsSuccess
@@ -342,7 +375,7 @@ namespace FacturacionDGII.Api.Controllers
                 doc.RawResponse = response.RawResponse;
                 doc.UpdatedAt = DateTime.UtcNow;
                 await _acecfService.SaveAsync(doc);
-                await AppendLogAsync(doc, channel, doc.Status, doc.Message);
+                await AppendLogAsync(doc, channel, doc.Status, doc.Message, empresaId);
 
                 if (!finalSuccess && string.IsNullOrWhiteSpace(doc.CodigoRespuestaDGII))
                 {
@@ -368,11 +401,35 @@ namespace FacturacionDGII.Api.Controllers
             }
             catch (Exception ex)
             {
-                return (false, ex.Message, null);
+                _logger.LogError(ex, "Error sending ACECF document {Encf}", encf);
+                return (false, "No se pudo completar la operacion ACECF.", null);
             }
         }
 
-        private async Task AppendLogAsync(AcecfDocumentInfo doc, string channel, string? status, string? message)
+        private async Task<Empresa?> ResolveEmpresaScopeAsync(int? empresaId)
+        {
+            if (!empresaId.HasValue || empresaId.Value <= 0)
+            {
+                return null;
+            }
+
+            return await _context.Empresas.FindAsync(empresaId.Value);
+        }
+
+        private int? ResolveEmpresaIdByRnc(string? rncEmisor)
+        {
+            if (string.IsNullOrWhiteSpace(rncEmisor))
+            {
+                return null;
+            }
+
+            return _context.Empresas
+                .Where(e => e.Activa && e.Rnc == rncEmisor)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefault();
+        }
+
+        private async Task AppendLogAsync(AcecfDocumentInfo doc, string channel, string? status, string? message, int? empresaId = null)
         {
             await _sendLogService.AppendAsync(new SendLogEntry
             {
@@ -383,7 +440,8 @@ namespace FacturacionDGII.Api.Controllers
                 Status = status,
                 Approved = ResolveApproved(status),
                 TrackId = doc.TrackId,
-                Message = message
+                Message = message,
+                EmpresaId = empresaId ?? doc.EmpresaId
             });
         }
 

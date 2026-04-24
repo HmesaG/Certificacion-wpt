@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="/logo-app.png" type="image/png">
-    <title>Gestión de Empresas - Antigravity</title>
+    <title>Gestión de Empresas - Certificador WPT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/auth-client.js" defer></script>
     <script src="/portal-navigation.js" defer></script>
     <script src="/theme-toggle.js" defer></script>
     <style>
@@ -381,6 +384,7 @@
                     <div class="form-group">
                         <label>Contraseña Certificado</label>
                         <input type="password" id="empCertPassword" class="form-control" placeholder="Contraseña del certificado digital">
+                        <p class="helper-text">La contraseña se usa para validar el certificado y se protege antes de persistirse.</p>
                     </div>
                     <div class="form-group">
                         <label>Carpeta local de la empresa</label>
@@ -400,9 +404,14 @@
     <script>
         const apiBase = '/api/empresas';
         let noticeTimer = null;
+        let allEmpresas = [];
 
         document.addEventListener('DOMContentLoaded', () => {
             loadEmpresas();
+        });
+
+        window.addEventListener('empresaChanged', () => {
+            applyEmpresaFilter();
         });
 
         async function loadEmpresas() {
@@ -416,21 +425,49 @@
                 if (!Array.isArray(empresas)) {
                     throw new Error('La respuesta no es un array válido');
                 }
-                renderEmpresas(empresas);
-                updateStats(empresas);
+                allEmpresas = empresas;
+                applyEmpresaFilter();
             } catch (err) {
                 console.error('Error cargando empresas:', err);
                 showNotice('Error al cargar empresas: ' + err.message, 'error');
             }
         }
 
-        function renderEmpresas(empresas) {
+        function getSelectedEmpresaId() {
+            const selector = document.getElementById('globalEmpresaSelector');
+            const rawValue = selector?.value || localStorage.getItem('activeEmpresaId') || '';
+            const empresaId = Number(rawValue);
+            return Number.isFinite(empresaId) && empresaId > 0 ? empresaId : null;
+        }
+
+        function applyEmpresaFilter() {
+            const selectedEmpresaId = getSelectedEmpresaId();
+            const empresas = selectedEmpresaId
+                ? allEmpresas.filter(emp => Number(emp.id) === selectedEmpresaId)
+                : allEmpresas;
+
+            renderEmpresas(empresas, selectedEmpresaId);
+            updateStats(empresas, selectedEmpresaId);
+        }
+
+        function renderEmpresas(empresas, selectedEmpresaId = null) {
             const list = document.getElementById('empresa-list');
             const empty = document.getElementById('empty-state');
 
             if (!empresas || empresas.length === 0) {
                 list.innerHTML = '';
                 empty.style.display = 'block';
+                empty.innerHTML = selectedEmpresaId
+                    ? `
+                        <div class="mb-4" style="font-size: 3rem">🏢</div>
+                        <h3>No hay datos para la empresa seleccionada</h3>
+                        <p>La empresa activa no tiene información visible en esta sección.</p>
+                    `
+                    : `
+                        <div class="mb-4" style="font-size: 3rem">🏢</div>
+                        <h3>No hay empresas configuradas</h3>
+                        <p>Agregue su primera empresa para comenzar a emitir comprobantes.</p>
+                    `;
                 return;
             }
 
@@ -439,11 +476,11 @@
                 const rnc = emp.rnc || 'Sin RNC';
                 const razonSocial = emp.razonSocial || 'Sin nombre';
                 const ambiente = emp.ambiente || 'Certification';
-                const certPath = emp.certificatePath || emp.storageFolder || 'Sin certificado';
+                const certPath = emp.tieneCertificado ? 'Certificado configurado' : 'Sin certificado';
                 const id = emp.id || 0;
 
                 return `
-                <div class="card empresa-card p-6">
+                <div class="card empresa-card p-6 ${selectedEmpresaId === id ? 'active' : ''}">
                     <div class="flex justify-between items-start mb-4">
                         <div>
                             <span class="badge-env ${ambiente === 'Production' ? 'badge-production' : 'badge-certification'}">
@@ -469,9 +506,12 @@
             `}).join('');
         }
 
-        function updateStats(empresas) {
+        function updateStats(empresas, selectedEmpresaId = null) {
             document.getElementById('count-total').textContent = empresas.length;
-            document.getElementById('count-active').textContent = empresas.length > 0 ? 1 : 0; // Por ahora simplificado
+            document.getElementById('count-active').textContent = selectedEmpresaId
+                ? empresas.length
+                : empresas.filter(emp => emp.activa !== false).length;
+            document.getElementById('count-docs').textContent = '0';
         }
 
         // File input display update
@@ -617,7 +657,7 @@
                 document.getElementById('empRnc').value = emp.rnc;
                 document.getElementById('empRazonSocial').value = emp.razonSocial;
                 document.getElementById('empAmbiente').value = emp.ambiente;
-                document.getElementById('empStorageFolder').value = emp.storageFolder || '';
+                document.getElementById('empStorageFolder').value = '';
             }
 
             document.getElementById('empresaModal').classList.add('is-open');
@@ -735,8 +775,7 @@
                 const payload = {
                     rnc: rnc,
                     razonSocial: razonSocial,
-                    ambiente: document.getElementById('empAmbiente').value || 'Certification',
-                    certificatePassword: certPassword || null
+                    ambiente: document.getElementById('empAmbiente').value || 'Certification'
                 };
 
                 const method = isNew ? 'POST' : 'PUT';
@@ -828,8 +867,12 @@
 
         function setActiveCompany(id) {
              localStorage.setItem('activeEmpresaId', id);
-             showNotice('Emisor activo actualizado. Redirigiendo...', 'success');
-             setTimeout(() => { window.location.href = '/index.html'; }, 800);
+             const selector = document.getElementById('globalEmpresaSelector');
+             if (selector) {
+                 selector.value = String(id);
+             }
+             window.dispatchEvent(new CustomEvent('empresaChanged', { detail: { empresaId: String(id) } }));
+             showNotice('Empresa activa filtrada en esta sesión.', 'success');
         }
 
         // Close modal when clicking outside

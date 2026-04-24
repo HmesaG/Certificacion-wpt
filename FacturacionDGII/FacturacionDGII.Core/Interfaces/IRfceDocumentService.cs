@@ -11,5 +11,9 @@ namespace FacturacionDGII.Core.Interfaces
         Task<RfceDocumentInfo?> GetByEncfAsync(string encf);
         Task<string?> GetXmlContentAsync(string encf);
         Task<int> ClearAsync();
+        
+        // New methods for simulation integration
+        Task<string> GenerateRfceFromEcfXmlAsync(string signedEcfXml);
+        Task<(int signed, int generated)> ProcessSimulationFilesAsync(string sourceDir, string signsDir, string rfceDir, string paso4Dir);
     }
 }

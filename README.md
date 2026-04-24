@@ -34,7 +34,11 @@ Certificacion-wpt/
 ```bash
 # Windows PowerShell
 $env:DgiiConfig__CertificatePath = "C:\ruta\al\certificado.p12"
-$env:DgiiConfig__CertificatePassword = "tu_password"
+$env:DGII_CERTIFICATE_PASSWORD = "tu_password"
+$env:DgiiConfig__CertificatePasswordEnvVar = "DGII_CERTIFICATE_PASSWORD"
+$env:Security__ApiKey = "define_una_api_key_larga_y_unica"
+$env:Security__AdminApiKey = "define_una_api_key_admin"
+$env:Security__CertificatePasswordProtectionKey = "define_una_clave_maestra_larga_y_unica"
 ```
 
 O bien copiar `.env.example` como referencia y configurar `appsettings.Development.json` localmente (archivo ignorado por git).
@@ -71,7 +75,10 @@ dotnet run
 ## 🛡️ Seguridad
 
 - Certificados `.p12` excluidos del repositorio vía `.gitignore`
-- Variables sensibles sólo via entorno o secrets manager
+- Variables sensibles sólo vía entorno o secrets manager
+- `Security:ApiKey` es obligatoria fuera de desarrollo para exponer `/api/*`
+- `Security:AdminApiKey` protege operaciones sensibles del portal
+- `Security:CertificatePasswordProtectionKey` permite reutilizar contraseñas protegidas entre despliegues
 - Token DGII con caché por sesión (renovación automática)
 
 ---

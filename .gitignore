@@ -82,6 +82,8 @@ Archive_*/
 Certificado/
 *.p12
 *.pfx
+CompanyData/
+FacturacionDGII/FacturacionDGII.Api/CompanyData/
 
 # ============================================
 # Data files with real invoice data

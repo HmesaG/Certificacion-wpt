@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simulación Viva - Paso 4 - Antigravity</title>
+    <title>Simulación Viva - Paso 4 - Certificador WPT</title>
     <link rel="icon" href="/logo-app.png" type="image/png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/tokyo-night-dark.min.css">
+    <script src="/auth-client.js" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/xml.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -183,6 +186,257 @@
         .notice-success { border-color: rgba(16, 185, 129, 0.35); color: #d1fae5; }
         .notice-error { border-color: rgba(239, 68, 68, 0.35); color: #fee2e2; }
         .notice-info { border-color: rgba(96, 165, 250, 0.35); color: #dbeafe; }
+        .sim-toolbar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin: 24px 0 18px;
+        }
+        .sim-toolbar-card {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            min-height: 100%;
+            padding: 14px 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+            backdrop-filter: var(--card-backdrop);
+        }
+        .sim-toolbar-card--actions {
+            justify-content: flex-end;
+        }
+        .sim-toolbar-label {
+            display: block;
+            width: 100%;
+            margin-bottom: 2px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--color-text-secondary);
+        }
+        .sim-toolbar-card .btn {
+            margin: 0;
+            min-height: 40px;
+            white-space: normal;
+            line-height: 1.2;
+            text-align: center;
+        }
+        .sim-toolbar-card:not(.sim-toolbar-card--actions) .btn {
+            min-width: 138px;
+        }
+        .sim-toolbar-card .control-group {
+            width: 100%;
+            max-width: none;
+        }
+        .sim-toolbar-card .control-input {
+            flex: 1;
+            width: auto;
+            min-width: 72px;
+        }
+        .sim-toolbar-card .btn-outline-warning {
+            border-color: rgba(245, 158, 11, 0.38);
+            color: #f59e0b;
+        }
+        .sim-toolbar-card .btn-outline-info {
+            border-color: rgba(96, 165, 250, 0.42);
+            color: #60a5fa;
+        }
+        .sim-toolbar-card--actions .btn-primary {
+            width: 100%;
+            min-width: 190px;
+            justify-content: center;
+        }
+        .sim-table-card {
+            padding: 0;
+            overflow: hidden;
+        }
+        .sim-table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        .sim-table {
+            min-width: 1060px;
+        }
+        .sim-table th,
+        .sim-table td {
+            vertical-align: middle;
+        }
+        .sim-table .control-col {
+            width: 280px;
+            min-width: 280px;
+            text-align: center;
+        }
+        .sim-row-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+        .sim-row-actions .btn {
+            min-width: 104px;
+            min-height: 34px;
+            white-space: normal;
+            line-height: 1.15;
+        }
+        .sim-scroll-hint {
+            display: none;
+            padding: 10px 14px;
+            border-top: 1px solid var(--color-border-default);
+            color: var(--color-text-tertiary);
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-align: right;
+        }
+        @media (max-width: 768px) {
+            body[data-portal-page="simulacion"] .app-layout {
+                display: block;
+                max-width: none;
+                width: 100%;
+            }
+            body[data-portal-page="simulacion"] .sidebar {
+                display: none;
+            }
+            body[data-portal-page="simulacion"] .main-content {
+                width: 100%;
+                min-width: 0;
+                padding: 18px 12px 28px;
+            }
+            body[data-portal-page="simulacion"] .unified-header {
+                margin-bottom: 24px;
+                padding-bottom: 20px;
+            }
+            body[data-portal-page="simulacion"] .tab-bar {
+                display: flex;
+                gap: 8px;
+                overflow-x: auto;
+                padding-bottom: 8px;
+                scroll-snap-type: x proximity;
+            }
+            body[data-portal-page="simulacion"] .tab-btn {
+                flex: 0 0 auto;
+                scroll-snap-align: start;
+            }
+            .sim-toolbar {
+                grid-template-columns: 1fr;
+            }
+            .sim-toolbar-card,
+            .sim-toolbar-card--actions {
+                justify-content: flex-start;
+            }
+            .sim-toolbar-card .btn,
+            .sim-toolbar-card .control-group {
+                width: 100%;
+                max-width: none;
+            }
+            .ecf-toolbar,
+            .rfce-toolbar {
+                align-items: stretch;
+                flex-direction: column;
+            }
+            .ecf-toolbar-left,
+            .rfce-toolbar-left {
+                flex-wrap: wrap;
+            }
+            #btnEnviarEcf,
+            #btnEnviarRfce {
+                width: 100%;
+            }
+            .sim-table {
+                min-width: 0;
+                table-layout: fixed;
+            }
+            .ecf-live-table th:nth-child(4),
+            .ecf-live-table th:nth-child(5),
+            .ecf-live-table th:nth-child(6),
+            .ecf-live-table th:nth-child(7),
+            .ecf-live-table td:nth-child(4),
+            .ecf-live-table td:nth-child(5),
+            .ecf-live-table td:nth-child(6),
+            .ecf-live-table td:nth-child(7) {
+                display: none;
+            }
+            .ecf-live-table th:nth-child(1),
+            .ecf-live-table td:nth-child(1),
+            .rfce-sim-table th:nth-child(1),
+            .rfce-sim-table td:nth-child(1) {
+                width: 34px;
+                padding-left: 8px;
+                padding-right: 6px;
+            }
+            .ecf-live-table th:nth-child(2),
+            .ecf-live-table td:nth-child(2) {
+                width: 42px;
+            }
+            .ecf-live-table th:nth-child(3),
+            .ecf-live-table td:nth-child(3) {
+                width: 112px;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .ecf-live-table td:nth-child(3) span {
+                display: block;
+                white-space: normal !important;
+                overflow-wrap: anywhere;
+                line-height: 1.25;
+            }
+            .ecf-live-table .control-col {
+                width: 150px;
+                min-width: 150px;
+            }
+            .rfce-sim-table th:nth-child(5),
+            .rfce-sim-table th:nth-child(6),
+            .rfce-sim-table th:nth-child(7),
+            .rfce-sim-table td:nth-child(5),
+            .rfce-sim-table td:nth-child(6),
+            .rfce-sim-table td:nth-child(7) {
+                display: none;
+            }
+            .rfce-sim-table th:nth-child(2),
+            .rfce-sim-table td:nth-child(2) {
+                width: 42px;
+            }
+            .rfce-sim-table th:nth-child(3),
+            .rfce-sim-table td:nth-child(3) {
+                width: 132px;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .rfce-sim-table th:nth-child(4),
+            .rfce-sim-table td:nth-child(4) {
+                width: 72px;
+            }
+            .rfce-sim-table .control-col {
+                width: 132px;
+                min-width: 132px;
+            }
+            .sim-table th,
+            .sim-table td {
+                padding: 12px 8px;
+                font-size: 0.76rem;
+            }
+            .sim-table td[colspan] {
+                white-space: normal;
+                line-height: 1.35;
+            }
+            .sim-row-actions {
+                gap: 6px;
+            }
+            .sim-row-actions .btn {
+                width: 100%;
+                min-width: 0;
+                padding: 8px 6px;
+                font-size: 0.72rem;
+            }
+            .sim-scroll-hint {
+                display: block;
+            }
+        }
         @keyframes spinBusy {
             to { transform: rotate(360deg); }
         }
@@ -203,15 +457,7 @@
         </aside>
 
         <main class="main-content">
-            <header class="unified-header">
-                <div class="header-main">
-                    <div class="header-titles">
-                        <span class="eyebrow">Certificación</span>
-                        <h1>Simulación de Metas</h1>
-                        <p>Verifique el cumplimiento de requisitos DGII antes de la certificación formal.</p>
-                    </div>
-                </div>
-            </header>
+            <!-- Header will be injected dynamically by portal-navigation.js -->
 
             <div class="tab-bar">
                 <button class="tab-btn active" onclick="switchTab('tab-live', this)">Simulación Viva</button>
@@ -230,14 +476,16 @@
                     </div>
                 </div>
 
-                <div class="action-bar animate-in" style="animation-delay: 0.1s">
-                    <div class="action-bar-group">
+                <div class="sim-toolbar animate-in" style="animation-delay: 0.1s">
+                    <div class="sim-toolbar-card">
+                        <span class="sim-toolbar-label">Limpieza</span>
                         <button class="btn btn-outline btn-outline-danger" onclick="limpiarSimulaciones()">
                             Limpiar Simulaciones
                         </button>
                     </div>
 
-                    <div class="action-bar-group">
+                    <div class="sim-toolbar-card">
+                        <span class="sim-toolbar-label">Excel</span>
                         <div class="control-group">
                             <span class="control-label">Incremento</span>
                             <input type="number" id="inputIncrementoENCF" value="13" min="1" step="1" class="control-input">
@@ -247,16 +495,21 @@
                         </div>
                     </div>
 
-                    <div class="action-bar-group">
+                    <div class="sim-toolbar-card">
+                        <span class="sim-toolbar-label">Acciones</span>
                         <button class="btn btn-outline btn-outline-success" onclick="abrirExcel()">
                             <span class="icon" aria-hidden="true">&#128194;</span> Abrir Excel
                         </button>
                         <button class="btn btn-outline btn-outline-warning" onclick="regenerarSimulacion()">
                             <span class="icon" aria-hidden="true">&#9881;</span> Regenerar Simulación
                         </button>
+                        <button class="btn btn-outline btn-outline-info" onclick="generarRfceDesdeExcel()">
+                            <span class="icon" aria-hidden="true">&#128196;</span> Generar RFCE desde Excel
+                        </button>
                     </div>
 
-                    <div class="ml-auto">
+                    <div class="sim-toolbar-card sim-toolbar-card--actions">
+                        <span class="sim-toolbar-label">Panel</span>
                         <button class="btn btn-primary" onclick="loadLiveDocuments(true)">
                             <span class="icon" aria-hidden="true">&#8635;</span> Actualizar Lista
                         </button>
@@ -280,9 +533,9 @@
                     </button>
                 </div>
 
-                <div class="card" style="border-radius:0 0 12px 12px;border-top:none;margin-top:0; padding: 0;">
-                    <div style="overflow-x: auto; width: 100%;">
-                        <table>
+                <div class="card sim-table-card" style="border-radius:0 0 12px 12px;border-top:none;margin-top:0;">
+                    <div class="sim-table-scroll">
+                        <table class="sim-table ecf-live-table">
                         <thead>
                             <tr>
                                 <th class="col-check"></th>
@@ -292,7 +545,7 @@
                                 <th>Estado</th>
                                 <th>Monto</th>
                                 <th>DGII Status</th>
-                                <th style="width: 280px; text-align: center;">Control Viva</th>
+                                <th class="control-col">Control Viva</th>
                             </tr>
                         </thead>
                         <tbody id="liveDocList">
@@ -300,6 +553,7 @@
                         </tbody>
                         </table>
                     </div>
+                    <div class="sim-scroll-hint">Desliza horizontalmente para ver controles y estado DGII.</div>
                     <div id="liveEmptyState" class="empty-state">No hay documentos ECF listos para simulación.</div>
                 </div>
             </div>
@@ -333,9 +587,9 @@
                     </div>
                 </div>
 
-                <div class="card" style="border-radius:0 0 12px 12px; border-top: none; margin-top:0; padding: 0;">
-                    <div style="overflow-x: auto; width: 100%;">
-                        <table>
+                <div class="card sim-table-card" style="border-radius:0 0 12px 12px; border-top: none; margin-top:0;">
+                    <div class="sim-table-scroll">
+                        <table class="sim-table rfce-sim-table">
                         <thead>
                             <tr>
                                 <th class="col-check">
@@ -347,7 +601,7 @@
                                 <th>Monto Total</th>
                                 <th>Estado</th>
                                 <th>Mensaje DGII</th>
-                                <th style="min-width: 150px;">Acciones</th>
+                                <th class="control-col">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="rfceSimList">
@@ -355,6 +609,7 @@
                         </tbody>
                         </table>
                     </div>
+                    <div class="sim-scroll-hint">Desliza horizontalmente para ver controles y estado DGII.</div>
                     <div id="rfceSimEmptyState" class="empty-state">No hay RFCE simulados disponibles.</div>
                 </div>
             </div>
@@ -365,9 +620,9 @@
                     <h2>Historial de Envíos</h2>
                     <span class="table-meta">Últimos 50 movimientos registrados en la etapa de simulación</span>
                 </div>
-                <div class="card" style="padding: 0;">
-                    <div style="overflow-x: auto; width: 100%;">
-                        <table>
+                <div class="card sim-table-card">
+                    <div class="sim-table-scroll">
+                        <table class="sim-table history-sim-table">
                         <thead>
                             <tr>
                                 <th>#</th>
@@ -383,6 +638,7 @@
                         </tbody>
                         </table>
                     </div>
+                    <div class="sim-scroll-hint">Desliza horizontalmente para ver el historial completo.</div>
                     <div id="historyEmptyState" class="empty-state">No hay registros de envío recientes.</div>
                 </div>
             </div>
@@ -521,6 +777,12 @@
             document.body.classList.remove('is-busy');
         }
 
+        function getApiErrorMessage(payload, fallback) {
+            if (!payload || typeof payload !== 'object') return fallback;
+            const baseMessage = payload.error || payload.message || fallback;
+            return payload.traceId ? `${baseMessage} (TraceId: ${payload.traceId})` : baseMessage;
+        }
+
         async function loadLiveDocuments(useBusy = false) {
             if (useBusy) beginBusy('Actualizando la lista de simulacion viva...', 'Actualizando');
             try {
@@ -655,8 +917,8 @@
                     <td><span class="status-badge status-${(doc.status || 'Local').replace(/\s/g, '-')}">${doc.status || 'Local'}</span></td>
                     <td style="${isLow ? 'color:#f87171;font-weight:700;' : ''}">${(parseFloat(doc.montoTotal) || 0).toLocaleString('es-DO', {minimumFractionDigits:2})}</td>
                     <td class="text-sm text-muted">${doc.mensajeDGII || '-'}</td>
-                    <td style="text-align: center;">
-                        <div class="flex gap-2" style="justify-content: center; min-width: max-content;">
+                    <td class="control-col">
+                        <div class="sim-row-actions">
                             <button class="btn btn-primary btn-small" onclick="simulateSend(${doc.id}, false)">
                                 Simular Envío
                             </button>
@@ -734,7 +996,7 @@
                 if (response.ok) {
                     showNotice(`Simulación Exitosa: TrackID ${res.trackId || 'OK'}`, 'success');
                 } else {
-                    showNotice(`Error: ${res.error || 'Fallo desconocido'}`, 'error');
+                    showNotice(`Error: ${getApiErrorMessage(res, 'Fallo desconocido')}`, 'error');
                 }
                 await loadLiveDocuments();
                 loadOverview();
@@ -765,7 +1027,7 @@
                     showNotice('Archivo Excel preparado correctamente.', 'success');
                 } else {
                     const res = await response.json().catch(() => ({}));
-                    showNotice(`Error: ${res.error || 'No se pudo abrir el archivo'}`, 'error');
+                    showNotice(`Error: ${getApiErrorMessage(res, 'No se pudo abrir el archivo')}`, 'error');
                 }
             } catch (err) {
                 showNotice('Error de conexión al abrir Excel', 'error');
@@ -785,7 +1047,7 @@
                     await loadLiveDocuments();
                     if (typeof loadRfceSimulados === 'function') await loadRfceSimulados();
                 } else {
-                    showNotice(`Error: ${res.error || 'Fallo al limpiar'}`, 'error');
+                    showNotice(`Error: ${getApiErrorMessage(res, 'Fallo al limpiar')}`, 'error');
                 }
             } catch (err) {
                 showNotice('Error de conexión al limpiar simulaciones', 'error');
@@ -822,7 +1084,7 @@
                     await loadRfceSimulados();
                     await loadHistory();
                 } else {
-                    showNotice(`Error: ${res.detail || res.error || 'Fallo al aumentar ENCF'}`, 'error');
+                    showNotice(`Error: ${getApiErrorMessage(res, 'Fallo al aumentar ENCF')}`, 'error');
                 }
             } catch (err) {
                 showNotice('Error de conexión al aumentar ENCF', 'error');
@@ -835,6 +1097,29 @@
         // RFCE Simulados
         // ─────────────────────────────────────────────
         let rfceData = [];
+        async function generarRfceDesdeExcel() {
+            if(!confirm('¿Desea generar RFCEs específicos basados en la pestaña "RFCE" del Excel?\nEsto limpiará los RFCEs previos de la simulación.')) return;
+            
+            beginBusy('Generando RFCE desde Excel...', 'Generando RFCE');
+            try {
+                updateBusy('Enviando petición al servidor...', 20);
+                const response = await fetch('/api/simulacion-data/generate-rfce-from-excel', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                if(!response.ok) throw new Error(data.error || 'Error al generar RFCE');
+                
+                showNotice(data.message, 'success');
+                await loadRfceSimulados();
+                loadOverview();
+            } catch (err) {
+                console.error(err);
+                showNotice(err.message, 'error');
+            } finally {
+                endBusy();
+            }
+        }
 
         async function loadRfceSimulados(useBusy = false) {
             if (useBusy) beginBusy('Actualizando la lista de RFCE simulados...', 'Actualizando');
@@ -880,8 +1165,8 @@
                     <td>${(r.montoTotal || 0).toLocaleString()}</td>
                     <td><span class="status-badge ${r.status ? 'status-warning' : 'status-info'}">${r.status || 'Generado'}</span></td>
                     <td class="text-sm text-muted">${r.message || '-'}</td>
-                    <td>
-                        <div class="flex gap-2">
+                    <td class="control-col">
+                        <div class="sim-row-actions">
                             <button class="btn btn-rfce-send btn-small" onclick="enviarRfceUnico('${r.eNcf}')">
                                 ⬡ Enviar
                             </button>
@@ -961,7 +1246,7 @@
                 if (res.ok) {
                     showNotice(`RFCE ${encf} enviado correctamente. TrackID: ${data.trackId || 'OK'}`, 'success');
                 } else {
-                    showNotice(`Error enviando ${encf}: ${data.error || 'Fallo'}`, 'error');
+                    showNotice(`Error enviando ${encf}: ${getApiErrorMessage(data, 'Fallo')}`, 'error');
                 }
                 await loadRfceSimulados();
                 loadOverview();
@@ -1921,6 +2206,14 @@
         // ─────────────────────────────────────────────
         // Utilities
         // ─────────────────────────────────────────────
+
+        // Bridge function for global company changes
+        window.loadSimulationData = async () => {
+            await loadLiveDocuments();
+            await loadRfceSimulados();
+            loadOverview();
+        };
+
         function closeModal() { document.getElementById('xmlModal').classList.remove('is-open'); }
 
         function copyXml() {
@@ -1986,6 +2279,14 @@
                 endBusy();
             }
         }
+
+        // Bridge function for portal-navigation.js to refresh data when company changes
+        window.loadSimulationData = async () => {
+            await loadLiveDocuments();
+            await loadRfceSimulados();
+            if (typeof loadOverview === 'function') loadOverview();
+            if (typeof loadHistory === 'function') await loadHistory();
+        };
     </script>
 </body>
 </html>

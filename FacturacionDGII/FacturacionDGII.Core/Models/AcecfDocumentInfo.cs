@@ -26,5 +26,9 @@ namespace FacturacionDGII.Core.Models
         public string? RawResponse { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+
+        // ── Multi-empresa ─────────────────────────────────────────────────────
+        public int? EmpresaId { get; set; }
+        public Empresa? Empresa { get; set; }
     }
 }

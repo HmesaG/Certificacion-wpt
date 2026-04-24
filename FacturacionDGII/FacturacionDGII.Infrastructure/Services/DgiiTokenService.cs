@@ -24,6 +24,7 @@ namespace FacturacionDGII.Infrastructure.Services
         private readonly IDgiiHttpClient _httpClient;
         private readonly ILogger<DgiiTokenService>? _logger;
         private readonly IServiceProvider _serviceProvider;
+        private readonly ICertificatePasswordProtector _certificatePasswordProtector;
 
         // Caché de tokens por EmpresaId (null = default)
         private readonly System.Collections.Concurrent.ConcurrentDictionary<int?, (string Token, DateTime Expiration)> _tokenCache 
@@ -36,11 +37,13 @@ namespace FacturacionDGII.Infrastructure.Services
             IOptions<DgiiOptions> options,
             IDgiiHttpClient httpClient,
             IServiceProvider serviceProvider,
+            ICertificatePasswordProtector certificatePasswordProtector,
             ILogger<DgiiTokenService>? logger = null)
         {
             _options = options.Value;
             _httpClient = httpClient;
             _serviceProvider = serviceProvider;
+            _certificatePasswordProtector = certificatePasswordProtector;
             _logger = logger;
         }
 
@@ -69,7 +72,7 @@ namespace FacturacionDGII.Infrastructure.Services
 
                 // 3. Obtener config (DB o AppSettings)
                 string? certPath = _options.CertificatePath;
-                string? certPass = _options.CertificatePassword;
+                string? certPass = ResolveDefaultCertificatePassword();
 
                 if (empresaId.HasValue)
                 {
@@ -84,7 +87,7 @@ namespace FacturacionDGII.Infrastructure.Services
                     }
 
                     certPath = empresa.CertificatePath;
-                    certPass = empresa.CertificatePassword;
+                    certPass = _certificatePasswordProtector.Unprotect(empresa.CertificatePassword);
                 }
 
                 if (string.IsNullOrEmpty(certPath)) return null;
@@ -160,8 +163,8 @@ namespace FacturacionDGII.Infrastructure.Services
                 }
 
                 // 4. Extraer token del JSON de respuesta
-                dynamic? json = JsonConvert.DeserializeObject(response.Body);
-                string? token = json?.token?.ToString();
+                var tokenResult = JsonConvert.DeserializeObject<DgiiTokenResponse>(response.Body);
+                string? token = tokenResult?.Token;
 
                 if (string.IsNullOrWhiteSpace(token))
                 {
@@ -177,6 +180,20 @@ namespace FacturacionDGII.Infrastructure.Services
                 _logger?.LogError(ex, "Error al obtener token DGII: {Message}", ex.Message);
                 return null;
             }
+        }
+
+        private string? ResolveDefaultCertificatePassword()
+        {
+            if (!string.IsNullOrWhiteSpace(_options.CertificatePasswordEnvVar))
+            {
+                string? envPassword = Environment.GetEnvironmentVariable(_options.CertificatePasswordEnvVar);
+                if (!string.IsNullOrWhiteSpace(envPassword))
+                {
+                    return envPassword;
+                }
+            }
+
+            return _options.CertificatePassword;
         }
     }
 }

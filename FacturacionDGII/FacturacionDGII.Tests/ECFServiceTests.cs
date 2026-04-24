@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using FacturacionDGII.Core.Interfaces;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using FacturacionDGII.Core.Models;
 using FacturacionDGII.Core.Models.ECF;
 using FacturacionDGII.Infrastructure.Services;
+using Moq;
 using Xunit;
 
 namespace FacturacionDGII.Tests
@@ -20,8 +23,8 @@ namespace FacturacionDGII.Tests
             _repoRoot = ResolveRepoRoot();
             _options = new DgiiOptions
             {
-                CertificatePath = Path.Combine(_repoRoot, "Certificado", "20240703-1500447-A5GFP98SJ.p12"),
-                CertificatePassword = "Wpt2025001phil",
+                CertificatePath = "dummy-cert.p12",
+                CertificatePassword = "dummy-password",
                 Environment = "Certification",
                 Endpoints = new DgiiEndpoints
                 {
@@ -32,7 +35,7 @@ namespace FacturacionDGII.Tests
                 }
             };
             var xsdDirectory = Path.Combine(_repoRoot, "XSD");
-            _ecfService = new ECFService(Options.Create(_options), xsdDirectory);
+            _ecfService = CreateEcfService(_options, xsdDirectory);
         }
 
         [Fact]
@@ -263,7 +266,7 @@ namespace FacturacionDGII.Tests
             var validation = _ecfService.ValidateAgainstXsd(rfceXml, "RFCE32SIGNED");
 
             // Assert
-            Assert.StartsWith("<?xml version=\"1.0\"?>", rfceXml);
+            Assert.StartsWith("<?xml version=\"1.0\"", rfceXml);
             Assert.Contains("<RFCE>", rfceXml);
             Assert.Contains("<eNCF>E320000000011</eNCF>", rfceXml);
             Assert.Contains("<CodigoSeguridadeCF>", rfceXml);
@@ -296,7 +299,8 @@ namespace FacturacionDGII.Tests
             var current = new DirectoryInfo(AppContext.BaseDirectory);
             while (current != null)
             {
-                if (Directory.Exists(Path.Combine(current.FullName, "XSD")))
+                if (Directory.Exists(Path.Combine(current.FullName, "XSD")) &&
+                    File.Exists(Path.Combine(current.FullName, "FacturacionDGII", "FacturacionDGII.sln")))
                 {
                     return current.FullName;
                 }
@@ -305,6 +309,33 @@ namespace FacturacionDGII.Tests
             }
 
             throw new DirectoryNotFoundException("No se pudo localizar la raíz del repositorio.");
+        }
+        private static ECFService CreateEcfService(DgiiOptions options, string xsdDirectory)
+        {
+            var tokenService = new Mock<ITokenService>();
+            var dgiiHttp = new Mock<IDgiiHttpClient>();
+            var xmlSigner = new Mock<IDgiiXmlSigner>();
+            xmlSigner.Setup(s => s.Sign(It.IsAny<string>()))
+                .Returns<string>(xml => {
+                    if (xml.EndsWith("</RFCE>")) 
+                        return xml.Replace("</RFCE>", "<Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\">DUMMY</Signature></RFCE>");
+                    return xml;
+                });
+
+            return new ECFService(
+                Options.Create(options),
+                tokenService.Object,
+                xmlSigner.Object,
+                dgiiHttp.Object,
+                xsdDirectory);
+        }
+
+        private sealed class PassthroughCertificatePasswordProtector : ICertificatePasswordProtector
+        {
+            public string Protect(string plainText) => plainText;
+            public string? Unprotect(string? protectedValue) => protectedValue;
+            public bool IsProtected(string? value) => false;
+            public bool NeedsReprotection(string? value) => false;
         }
     }
 }

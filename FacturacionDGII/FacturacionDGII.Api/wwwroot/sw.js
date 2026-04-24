@@ -1,7 +1,8 @@
-const CACHE_NAME = 'ecf-portal-v2';
+const CACHE_NAME = 'ecf-portal-v3';
 const PRECACHE_URLS = [
   '/',
-  '/index.html',
+  '/dashboard.html',
+  '/comprobantes-ecf.html',
   '/manifest.webmanifest',
   '/offline.html',
   '/logo-app.png'
@@ -51,7 +52,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request).catch(async () => {
         const cachedOffline = await caches.match('/offline.html');
-        return cachedOffline || caches.match('/index.html');
+        return cachedOffline || caches.match('/dashboard.html');
       })
     );
     return;

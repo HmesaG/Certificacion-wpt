@@ -102,7 +102,7 @@ namespace FacturacionDGII.Api.BackgroundServices
                         
                         try 
                         {
-                            string response = await ecfService.CheckStatus(token, doc.TrackId, empresaId);
+                            string response = await ecfService.CheckStatus(token, doc.TrackId!, empresaId);
 
                             if (!string.IsNullOrEmpty(response))
                             {
@@ -147,7 +147,8 @@ namespace FacturacionDGII.Api.BackgroundServices
                         Status = doc.Status,
                         Approved = IsApprovedStatus(doc.Status),
                         TrackId = doc.TrackId,
-                        Message = doc.MensajeDGII ?? $"Estado actualizado a {doc.Status}."
+                        Message = doc.MensajeDGII ?? $"Estado actualizado a {doc.Status}.",
+                        EmpresaId = doc.EmpresaId
                     });
                 }
             }
@@ -168,7 +169,8 @@ namespace FacturacionDGII.Api.BackgroundServices
                     Status = doc.Status,
                     Approved = IsApprovedStatus(doc.Status),
                     TrackId = doc.TrackId,
-                    Message = "Error parsing JSON, fallback to keyword search."
+                    Message = "Error parsing JSON, fallback to keyword search.",
+                    EmpresaId = doc.EmpresaId
                 });
             }
         }

@@ -11,6 +11,7 @@ namespace FacturacionDGII.Core.Models
         public string? TrackId { get; set; }
         public string? Status { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; set; }
 
         // Additional fields
         public string? TipoEcf { get; set; }

@@ -228,13 +228,6 @@
   --container-max-width: 1440px;
   --content-max-width: 1200px;
 
-  /* ================================================================
-     EFECTOS
-     ================================================================ */
-  --glass-blur: 16px;
-  --glass-blur-heavy: 24px;
-  --backdrop-blur: blur(var(--glass-blur));
-  --backdrop-blur-heavy: blur(var(--glass-blur-heavy));
 }
 
 /* ═══════════════════════════════════════════════════════════════

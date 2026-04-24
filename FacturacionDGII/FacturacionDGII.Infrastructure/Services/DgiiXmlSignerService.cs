@@ -21,14 +21,17 @@ namespace FacturacionDGII.Infrastructure.Services
         private readonly DgiiOptions _options;
         private readonly ILogger<DgiiXmlSignerService>? _logger;
         private readonly IServiceProvider _serviceProvider;
+        private readonly ICertificatePasswordProtector _certificatePasswordProtector;
 
         public DgiiXmlSignerService(
             IOptions<DgiiOptions> options, 
             IServiceProvider serviceProvider,
+            ICertificatePasswordProtector certificatePasswordProtector,
             ILogger<DgiiXmlSignerService>? logger = null)
         {
             _options = options.Value;
             _serviceProvider = serviceProvider;
+            _certificatePasswordProtector = certificatePasswordProtector;
             _logger = logger;
         }
 
@@ -38,7 +41,7 @@ namespace FacturacionDGII.Infrastructure.Services
             if (string.IsNullOrWhiteSpace(_options.CertificatePath))
                 throw new InvalidOperationException("CertificatePath no configurado en DgiiOptions.");
 
-            return Sign(xmlContent, _options.CertificatePath, _options.CertificatePassword);
+            return Sign(xmlContent, _options.CertificatePath, ResolveDefaultCertificatePassword());
         }
 
         /// <inheritdoc/>
@@ -54,7 +57,7 @@ namespace FacturacionDGII.Infrastructure.Services
                 return Sign(xmlContent);
             }
 
-            return Sign(xmlContent, empresa.CertificatePath, empresa.CertificatePassword);
+            return Sign(xmlContent, empresa.CertificatePath, _certificatePasswordProtector.Unprotect(empresa.CertificatePassword) ?? string.Empty);
         }
 
         /// <inheritdoc/>
@@ -90,6 +93,20 @@ namespace FacturacionDGII.Infrastructure.Services
                 _logger?.LogError(ex, "Error firmando XML: {Message}", ex.Message);
                 throw;
             }
+        }
+
+        private string ResolveDefaultCertificatePassword()
+        {
+            if (!string.IsNullOrWhiteSpace(_options.CertificatePasswordEnvVar))
+            {
+                var envPassword = Environment.GetEnvironmentVariable(_options.CertificatePasswordEnvVar);
+                if (!string.IsNullOrWhiteSpace(envPassword))
+                {
+                    return envPassword;
+                }
+            }
+
+            return _options.CertificatePassword;
         }
 
         private static string NormalizeXmlDeclaration(string xml)

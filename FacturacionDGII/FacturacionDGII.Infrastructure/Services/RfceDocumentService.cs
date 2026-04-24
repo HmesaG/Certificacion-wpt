@@ -22,6 +22,7 @@ namespace FacturacionDGII.Infrastructure.Services
         private readonly IStorageService _storageService;
         private readonly ILogger<RfceDocumentService>? _logger;
         private readonly string _sourceXmlBasePath;
+        private readonly string _rfceBasePath;
 
         public RfceDocumentService(
             IECFService ecfService,
@@ -39,6 +40,9 @@ namespace FacturacionDGII.Infrastructure.Services
             _sourceXmlBasePath = Path.IsPathRooted(options.Value.StoragePath)
                 ? options.Value.StoragePath
                 : Path.Combine(Directory.GetCurrentDirectory(), options.Value.StoragePath);
+            _rfceBasePath = Path.IsPathRooted(options.Value.RfceStoragePath)
+                ? options.Value.RfceStoragePath
+                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.RfceStoragePath);
         }
 
         public async Task<int> GenerateFromExcelAsync(string excelPath)
@@ -109,8 +113,8 @@ namespace FacturacionDGII.Infrastructure.Services
 
                 string encf = values.GetValueOrDefault("ENCF") ?? values.GetValueOrDefault("eNCF") ?? "RFCE";
                 string fileName = $"{rnc}{encf}.xml";
-                // Nueva estructura: Empresas/{RNC}/RFCEs/filename.xml
-                string filePath = await _storageService.SaveXmlAsync(
+                // Nueva estructura: StoredRFCEs/{RNC}/filename.xml
+                await _storageService.SaveXmlAsync(
                     fileName,
                     signedXml,
                     rnc,
@@ -127,23 +131,14 @@ namespace FacturacionDGII.Infrastructure.Services
             var results = new List<RfceDocumentInfo>();
 
             // Busca en la carpeta RFCEs de cada empresa
-            var basePath = _storageService.GetFolderPath("", DocumentType.ECF); // Raíz del storage
-            // Obtiene el directorio padre (la raíz de empresas)
-            var empresaBasePath = Directory.GetParent(basePath)?.FullName ?? basePath;
-            var rncFolders = Directory.Exists(empresaBasePath)
-                ? Directory.GetDirectories(empresaBasePath)
+            var rncFolders = Directory.Exists(_rfceBasePath)
+                ? Directory.GetDirectories(_rfceBasePath)
                 : Array.Empty<string>();
 
             var sequence = 1;
             foreach (var rncFolder in rncFolders)
             {
-                var rfceFolder = Path.Combine(rncFolder, "RFCEs");
-                if (!Directory.Exists(rfceFolder))
-                {
-                    continue;
-                }
-
-                var files = Directory.EnumerateFiles(rfceFolder, "*.xml", SearchOption.TopDirectoryOnly)
+                var files = Directory.EnumerateFiles(rncFolder, "*.xml", SearchOption.TopDirectoryOnly)
                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
@@ -206,9 +201,165 @@ namespace FacturacionDGII.Infrastructure.Services
 
         public Task<int> ClearAsync()
         {
-            // Limpia todos los archivos RFCE a través del IStorageService
-            var deletedCount = _storageService.ClearXmlFilesAsync().Result;
+            if (!Directory.Exists(_rfceBasePath))
+            {
+                return Task.FromResult(0);
+            }
+
+            var deletedCount = 0;
+            foreach (var filePath in Directory.EnumerateFiles(_rfceBasePath, "*.xml", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    File.Delete(filePath);
+                    deletedCount++;
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning(ex, "No se pudo borrar RFCE {FilePath}", filePath);
+                }
+            }
+
             return Task.FromResult(deletedCount);
+        }
+
+        public async Task<string> GenerateRfceFromEcfXmlAsync(string signedEcfXml)
+        {
+            var doc = XDocument.Parse(signedEcfXml);
+            Dictionary<string, string?> values = ExtractValuesFromEcfXml(doc);
+            string securityCode = ExtractSecurityCodeFromEcfXml(doc);
+            
+            return BuildRfceXml(values, securityCode);
+        }
+
+        public async Task<(int signed, int generated)> ProcessSimulationFilesAsync(string sourceDir, string signsDir, string rfceDir, string paso4Dir)
+        {
+            if (!Directory.Exists(sourceDir)) throw new DirectoryNotFoundException($"Source directory not found: {sourceDir}");
+            if (!Directory.Exists(signsDir)) Directory.CreateDirectory(signsDir);
+            if (!Directory.Exists(rfceDir)) Directory.CreateDirectory(rfceDir);
+            
+            // Cleanup target RFCE dir to avoid stale files
+            foreach (var f in Directory.GetFiles(rfceDir, "*.xml")) File.Delete(f);
+
+            var files = Directory.GetFiles(sourceDir, "*.xml");
+            int signedCount = 0;
+            int rfceCount = 0;
+
+            foreach (var file in files)
+            {
+                string rawContent = await File.ReadAllTextAsync(file);
+                
+                // 1. Sign ECF
+                string signedEcfXml = _ecfService.SignXml(rawContent);
+                string signedPath = Path.Combine(signsDir, Path.GetFileName(file));
+                await File.WriteAllTextAsync(signedPath, signedEcfXml, System.Text.Encoding.UTF8);
+                signedCount++;
+
+                // 2. Extract info for RFCE decision
+                var doc = XDocument.Parse(signedEcfXml);
+                var tipoeCf = CleanValue(doc.Root?.Element("Encabezado")?.Element("IdDoc")?.Element("TipoeCF")?.Value);
+                var encf = CleanValue(doc.Root?.Element("Encabezado")?.Element("IdDoc")?.Element("eNCF")?.Value);
+                var montoTotalStr = CleanValue(doc.Root?.Element("Encabezado")?.Element("Totales")?.Element("MontoTotal")?.Value);
+                decimal.TryParse(montoTotalStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal montoTotal);
+
+                bool isEligible = tipoeCf == "32" && montoTotal < 250000;
+
+                if (isEligible)
+                {
+                    // 3. Generate and Save RFCE
+                    string rfceXml = await GenerateRfceFromEcfXmlAsync(signedEcfXml);
+                    string rfceFileName = Path.GetFileName(file).Replace(".xml", "_RFCE.xml");
+                    string rfcePath = Path.Combine(rfceDir, rfceFileName);
+                    await File.WriteAllTextAsync(rfcePath, rfceXml, System.Text.Encoding.UTF8);
+                    rfceCount++;
+
+                    // 4. Replication to Paso4 if requested
+                    if (!string.IsNullOrEmpty(paso4Dir) && Directory.Exists(paso4Dir) && !string.IsNullOrEmpty(encf))
+                    {
+                        string ncfFolder = Path.Combine(paso4Dir, encf);
+                        if (Directory.Exists(ncfFolder))
+                        {
+                            File.Copy(rfcePath, Path.Combine(ncfFolder, rfceFileName), true);
+                        }
+                    }
+                }
+
+                // 5. Always replicate signed ECF to Paso4 if requested
+                if (!string.IsNullOrEmpty(paso4Dir) && Directory.Exists(paso4Dir) && !string.IsNullOrEmpty(encf))
+                {
+                    string ncfFolder = Path.Combine(paso4Dir, encf);
+                    if (Directory.Exists(ncfFolder))
+                    {
+                        File.Copy(signedPath, Path.Combine(ncfFolder, Path.GetFileName(file)), true);
+                    }
+                }
+            }
+
+            return (signedCount, rfceCount);
+        }
+
+        private static Dictionary<string, string?> ExtractValuesFromEcfXml(XDocument doc)
+        {
+            var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            var header = doc.Root?.Element("Encabezado");
+            var idDoc = header?.Element("IdDoc");
+            var emisor = header?.Element("Emisor");
+            var comprador = header?.Element("Comprador");
+            var totales = header?.Element("Totales");
+
+            values["Version"] = doc.Root?.Attribute("version")?.Value ?? "1.0";
+            values["TipoeCF"] = idDoc?.Element("TipoeCF")?.Value;
+            values["ENCF"] = idDoc?.Element("eNCF")?.Value;
+            values["TipoIngresos"] = idDoc?.Element("TipoIngresos")?.Value;
+            values["TipoPago"] = idDoc?.Element("TipoPago")?.Value;
+
+            values["RNCEmisor"] = emisor?.Element("RNCEmisor")?.Value;
+            values["RazonSocialEmisor"] = emisor?.Element("RazonSocialEmisor")?.Value;
+            values["FechaEmision"] = emisor?.Element("FechaEmision")?.Value;
+
+            values["RNCComprador"] = comprador?.Element("RNCComprador")?.Value;
+            values["IdentificadorExtranjero"] = comprador?.Element("IdentificadorExtranjero")?.Value;
+            values["RazonSocialComprador"] = comprador?.Element("RazonSocialComprador")?.Value;
+
+            values["MontoGravadoTotal"] = totales?.Element("MontoGravadoTotal")?.Value;
+            values["MontoGravadoI1"] = totales?.Element("MontoGravadoI1")?.Value;
+            values["MontoGravadoI2"] = totales?.Element("MontoGravadoI2")?.Value;
+            values["MontoGravadoI3"] = totales?.Element("MontoGravadoI3")?.Value;
+            values["MontoExento"] = totales?.Element("MontoExento")?.Value;
+            values["TotalITBIS"] = totales?.Element("TotalITBIS")?.Value;
+            values["TotalITBIS1"] = totales?.Element("TotalITBIS1")?.Value;
+            values["TotalITBIS2"] = totales?.Element("TotalITBIS2")?.Value;
+            values["TotalITBIS3"] = totales?.Element("TotalITBIS3")?.Value;
+            values["MontoImpuestoAdicional"] = totales?.Element("MontoImpuestoAdicional")?.Value;
+            values["MontoTotal"] = totales?.Element("MontoTotal")?.Value;
+            values["MontoNoFacturable"] = totales?.Element("MontoNoFacturable")?.Value;
+            values["MontoPeriodo"] = totales?.Element("MontoPeriodo")?.Value;
+
+            // Note: TablaFormasPago and ImpuestosAdicionales extraction would be more complex
+            // but for simple splitting, these are often enough. 
+            // If needed, we could traverse the XML structure more deeply.
+
+            return values;
+        }
+
+        private string ExtractSecurityCodeFromEcfXml(XDocument doc)
+        {
+            XNamespace ds = "http://www.w3.org/2000/09/xmldsig#";
+            string? sigValue = doc.Root?
+                .Descendants(ds + "SignatureValue")
+                .Select(n => CleanValue(n.Value))
+                .FirstOrDefault(v => !string.IsNullOrEmpty(v));
+
+            if (!string.IsNullOrEmpty(sigValue))
+            {
+                return sigValue.Length >= 6 ? sigValue[..6] : sigValue;
+            }
+
+            // Fallback to synthetic
+            var idDoc = doc.Root?.Element("Encabezado")?.Element("IdDoc");
+            var emisor = doc.Root?.Element("Encabezado")?.Element("Emisor");
+            string seed = $"{emisor?.Element("RNCEmisor")?.Value}|{idDoc?.Element("eNCF")?.Value}|{emisor?.Element("FechaEmision")?.Value}";
+            return CreateSecurityCode(seed);
         }
 
         private static Dictionary<string, int> BuildColumnMap(IXLRow headerRow)
@@ -248,9 +399,9 @@ namespace FacturacionDGII.Infrastructure.Services
             string encf = values.GetValueOrDefault("ENCF") ?? values.GetValueOrDefault("eNCF") ?? string.Empty;
             decimal? montoTotal = ParseDecimal(values.GetValueOrDefault("MontoTotal"));
 
+            // Si es 32 y monto total < 250,000, es candidata a RFCE (Consumo minorista)
             return string.Equals(tipoEcf.Trim(), "32", StringComparison.OrdinalIgnoreCase)
                 && !string.IsNullOrWhiteSpace(encf)
-                && encf.Trim().StartsWith("E32", StringComparison.OrdinalIgnoreCase)
                 && montoTotal.HasValue
                 && montoTotal.Value < 250000m;
         }

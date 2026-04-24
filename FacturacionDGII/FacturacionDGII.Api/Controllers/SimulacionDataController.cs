@@ -1,8 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
+using FacturacionDGII.Api.Helpers;
 using FacturacionDGII.Infrastructure.Data;
 using System.Threading.Tasks;
+using FacturacionDGII.Api.Options;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Hosting;
 using System;
 using System.IO;
 using System.Linq;
@@ -20,19 +24,36 @@ namespace FacturacionDGII.Api.Controllers
         private readonly IECFService _ecfService;
         private readonly ApplicationDbContext _context;
         private readonly IRfceDocumentService _rfceDocumentService;
+        private readonly SimulationOptions _options;
+        private readonly IWebHostEnvironment _env;
 
         public SimulacionDataController(
             IECFService ecfService, 
             ApplicationDbContext context,
-            IRfceDocumentService rfceDocumentService)
+            IRfceDocumentService rfceDocumentService,
+            IOptions<SimulationOptions> options,
+            IWebHostEnvironment env)
         {
             _ecfService = ecfService;
             _context = context;
             _rfceDocumentService = rfceDocumentService;
+            _options = options.Value;
+            _env = env;
         }
 
-        private static readonly string SimulatedRfceDir =
-            @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredRFCEsSimulated";
+        private string GetFullPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return _env.ContentRootPath;
+            if (Path.IsPathRooted(path)) return path;
+            return Path.GetFullPath(Path.Combine(_env.ContentRootPath, path));
+        }
+
+        private string SimulatedRfceDir => GetFullPath(_options.StoredRfcesSimulatedPath);
+        private string SimulatedXmlDir => GetFullPath(_options.StoredXmlsSimulatedPath);
+        private string Paso4Dir => GetFullPath(_options.Paso4Path);
+        private string ScriptsDir => GetFullPath(_options.ScriptsPath);
+        private string GeneratedXmlsDir => GetFullPath(_options.GeneratedXmlsPath);
+        private string SolutionRootDir => Path.GetFullPath(Path.Combine(_env.ContentRootPath, "..", ".."));
 
         [HttpGet("rfce-simulated-documents")]
         public async Task<IActionResult> GetRfceSimulatedDocuments()
@@ -80,9 +101,9 @@ namespace FacturacionDGII.Api.Controllers
 
                 return Ok(result);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudieron listar los RFCE simulados.");
             }
         }
 
@@ -107,9 +128,9 @@ namespace FacturacionDGII.Api.Controllers
                 var content = await System.IO.File.ReadAllTextAsync(file);
                 return Content(content, "text/xml");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudo obtener el XML RFCE simulado.");
             }
         }
 
@@ -134,13 +155,14 @@ namespace FacturacionDGII.Api.Controllers
                 var bytes = await System.IO.File.ReadAllBytesAsync(file);
                 return File(bytes, "application/xml", Path.GetFileName(file));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudo descargar el XML RFCE simulado.");
             }
         }
 
         [HttpPost("send-rfce-simulated/{encf}")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> SendRfceSimulated(string encf)
         {
             try
@@ -179,9 +201,9 @@ namespace FacturacionDGII.Api.Controllers
                     codigoRespuestaDGII = dgiiResult.Code
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudo enviar el RFCE simulado.");
             }
         }
 
@@ -210,14 +232,16 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("regenerate")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> RegenerateAllXmls()
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string projRoot = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt";
-                string scriptPath = Path.Combine(projRoot, "generate_modular.py");
-                string generatedDir = Path.Combine(projRoot, "GeneratedXMLs");
-                string simulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredXMLsSimulated";
+                string scriptPath = Path.Combine(ScriptsDir, _options.GenerateModularScript);
+                string generatedDir = GeneratedXmlsDir;
+                string simulatedDir = SimulatedXmlDir;
 
                 // ── 0. Limpiar carpeta GeneratedXMLs ──────────────────────────────
                 if (!Directory.Exists(generatedDir)) Directory.CreateDirectory(generatedDir);
@@ -230,7 +254,7 @@ namespace FacturacionDGII.Api.Controllers
                     {
                         FileName = "python",
                         Arguments = $"\"{scriptPath}\"",
-                        WorkingDirectory = projRoot,
+                        WorkingDirectory = SolutionRootDir,
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
                         UseShellExecute = false,
@@ -247,7 +271,7 @@ namespace FacturacionDGII.Api.Controllers
                 string pyErr = errTask.Result;
 
                 if (pyProcess.ExitCode != 0)
-                    return BadRequest(new { error = "Error ejecutando generate_modular.py", detail = pyErr });
+                    return ApiErrorResponses.BadRequest(this, "No se pudo regenerar la simulacion desde el script.");
 
                 var generatedFiles = Directory.GetFiles(generatedDir, "*.xml");
                 if (generatedFiles.Length == 0)
@@ -318,9 +342,9 @@ namespace FacturacionDGII.Api.Controllers
                     pythonOutput = pyOut
                 });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message, stackTrace = ex.StackTrace });
+                return ApiErrorResponses.BadRequest(this, "No se pudo completar la regeneracion de XML simulados.");
             }
         }
 
@@ -362,120 +386,67 @@ namespace FacturacionDGII.Api.Controllers
         }
 
         [HttpPost("sign-and-generate-rfce")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> SignAndGenerateRfce()
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                // We'll use absolute paths from appsettings or defaults
-                string simulatedDir = Path.Combine(Directory.GetParent(baseDir).Parent.Parent.FullName, "StoredXMLsSimulated");
-                string rfceSimulatedDir = Path.Combine(Directory.GetParent(baseDir).Parent.Parent.FullName, "StoredRFCEsSimulated");
-                string paso4Dir = Path.Combine(Directory.GetParent(baseDir).Parent.Parent.FullName, "Simulacion_Paso4");
-
-                // If simulatedDir doesn't exist where I think, I'll use the one from the terminal
-                if (!Directory.Exists(simulatedDir))
-                {
-                    simulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredXMLsSimulated";
-                    rfceSimulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredRFCEsSimulated";
-                    paso4Dir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\Simulacion_Paso4";
-                }
-
-                if (!Directory.Exists(simulatedDir))
-                    return BadRequest(new { error = $"Source dir not found: {simulatedDir}" });
-
-                if (!Directory.Exists(rfceSimulatedDir)) Directory.CreateDirectory(rfceSimulatedDir);
-                else 
-                {
-                    // Clear existing RFCEs to ensure only the requested 4 remain
-                    foreach (var f in Directory.GetFiles(rfceSimulatedDir, "*.xml")) System.IO.File.Delete(f);
-                }
-                if (!Directory.Exists(paso4Dir)) Directory.CreateDirectory(paso4Dir);
-
-                var files = Directory.GetFiles(simulatedDir, "*.xml");
-                int signedEcf = 0;
-                int generatedRfce = 0;
-
-                foreach (var file in files)
-                {
-                    string content = await System.IO.File.ReadAllTextAsync(file);
-                    
-                    // 1. Sign ECF
-                    string signedEcfXml = _ecfService.SignXml(content);
-                    await System.IO.File.WriteAllTextAsync(file, signedEcfXml, System.Text.Encoding.UTF8);
-                    signedEcf++;
-
-                    // 2. Identify if it needs RFCE (Tipo 32 < 250k)
-                    var doc = XDocument.Parse(signedEcfXml);
-                    var tipoeCf = doc.Root?.Element("Encabezado")?.Element("IdDoc")?.Element("TipoeCF")?.Value;
-                    var encf = doc.Root?.Element("Encabezado")?.Element("IdDoc")?.Element("eNCF")?.Value;
-                    var montoTotalStr = doc.Root?.Element("Encabezado")?.Element("Totales")?.Element("MontoTotal")?.Value;
-                    decimal.TryParse(montoTotalStr, out decimal montoTotal);
-
-                    if (tipoeCf == "32" && montoTotal < 250000)
-                    {
-                        // 3. Generate RFCE
-                        string rfceXml = _ecfService.GenerateRfceXml(signedEcfXml);
-                        string rfceFileName = Path.GetFileName(file).Replace(".xml", "_RFCE.xml");
-                        string rfcePath = Path.Combine(rfceSimulatedDir, rfceFileName);
-                        await System.IO.File.WriteAllTextAsync(rfcePath, rfceXml, System.Text.Encoding.UTF8);
-                        generatedRfce++;
-
-                        // Copy RFCE to Paso4 if folder exists
-                        if (!string.IsNullOrEmpty(encf))
-                        {
-                            string ncfFolder = Path.Combine(paso4Dir, encf);
-                            if (Directory.Exists(ncfFolder))
-                            {
-                                System.IO.File.Copy(rfcePath, Path.Combine(ncfFolder, rfceFileName), true);
-                            }
-                        }
-                    }
-                    else if (tipoeCf == "32")
-                    {
-                        // REMOVE RFCE from Paso4 if it was there before (Cleanup)
-                        if (!string.IsNullOrEmpty(encf))
-                        {
-                            string ncfFolder = Path.Combine(paso4Dir, encf);
-                            if (Directory.Exists(ncfFolder))
-                            {
-                                string rfceFileName = Path.GetFileName(file).Replace(".xml", "_RFCE.xml");
-                                string oldRfce = Path.Combine(ncfFolder, rfceFileName);
-                                if (System.IO.File.Exists(oldRfce)) System.IO.File.Delete(oldRfce);
-                            }
-                        }
-                    }
-
-                    // Copy signed ECF to Paso4 if folder exists
-                    if (!string.IsNullOrEmpty(encf))
-                    {
-                        string ncfFolder = Path.Combine(paso4Dir, encf);
-                        if (Directory.Exists(ncfFolder))
-                        {
-                            System.IO.File.Copy(file, Path.Combine(ncfFolder, Path.GetFileName(file)), true);
-                        }
-                    }
-                }
+                var result = await _rfceDocumentService.ProcessSimulationFilesAsync(
+                    GeneratedXmlsDir, 
+                    SimulatedXmlDir, 
+                    SimulatedRfceDir, 
+                    Paso4Dir);
 
                 return Ok(new { 
-                    message = "Process completed.", 
-                    signedEcf, 
-                    generatedRfce,
-                    simulatedDir,
-                    rfceSimulatedDir
+                    message = "Proceso de firma y generación de RFCE completado.", 
+                    signedEcf = result.signed, 
+                    generatedRfce = result.generated,
+                    simulatedDir = SimulatedXmlDir,
+                    rfceSimulatedDir = SimulatedRfceDir
                 });
             }
             catch (Exception ex)
             {
-                return BadRequest(new { error = ex.Message, stackTrace = ex.StackTrace });
+                return ApiErrorResponses.BadRequest(this, $"Error: {ex.Message}");
+            }
+        }
+
+        [HttpPost("generate-rfce-from-excel")]
+        [RequireAdminApiKey]
+        public async Task<IActionResult> GenerateRfceFromExcel()
+        {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
+            try
+            {
+                string excelPath = GetFullPath(_options.ExcelSimulationPath);
+                if (!System.IO.File.Exists(excelPath))
+                    return BadRequest(new { error = $"Excel no encontrado en: {excelPath}" });
+
+                int generated = await _rfceDocumentService.GenerateFromExcelAsync(excelPath);
+
+                return Ok(new { 
+                    message = $"Se generaron {generated} RFCEs desde la pestaña 'RFCE' del Excel.", 
+                    generatedCount = generated 
+                });
+            }
+            catch (Exception ex)
+            {
+                return ApiErrorResponses.BadRequest(this, $"Error al generar RFCE desde Excel: {ex.Message}");
             }
         }
 
         [HttpPost("load-to-database")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> LoadToDatabase()
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string simulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredXMLsSimulated";
+                string simulatedDir = SimulatedXmlDir;
                 if (!Directory.Exists(simulatedDir))
                     return BadRequest(new { error = "StoredXMLsSimulated dir not found." });
 
@@ -531,18 +502,21 @@ namespace FacturacionDGII.Api.Controllers
                 await _context.SaveChangesAsync();
                 return Ok(new { message = $"Added {added} documents to database.", totalAdded = added });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudieron cargar los documentos simulados en la base de datos.");
             }
         }
 
         [HttpPost("increase-excel-encf")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> IncreaseExcelEncf([FromQuery] int increase = 10)
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string scriptPath = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\scripts\update_simulacion_excel.py";
+                string scriptPath = Path.Combine(ScriptsDir, _options.UpdateExcelScript);
                 var process = new System.Diagnostics.Process
                 {
                     StartInfo = new System.Diagnostics.ProcessStartInfo
@@ -566,26 +540,29 @@ namespace FacturacionDGII.Api.Controllers
                     return BadRequest(new
                     {
                         error = "Error running script",
-                        detail = string.IsNullOrWhiteSpace(error) ? output : error
+                        traceId = HttpContext.TraceIdentifier
                     });
                 }
 
                 return Ok(new { message = output.Trim() });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudo incrementar el Excel de simulacion.");
             }
         }
 
         [HttpPost("clear-simulations")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> ClearSimulations()
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string simulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredXMLsSimulated";
-                string rfceSimulatedDir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\StoredRFCEsSimulated";
-                string paso4Dir = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\FacturacionDGII\FacturacionDGII.Api\Simulacion_Paso4";
+                string simulatedDir = SimulatedXmlDir;
+                string rfceSimulatedDir = SimulatedRfceDir;
+                string paso4Dir = Paso4Dir;
 
                 if (Directory.Exists(simulatedDir))
                     foreach (var f in Directory.GetFiles(simulatedDir, "*.xml")) System.IO.File.Delete(f);
@@ -606,17 +583,20 @@ namespace FacturacionDGII.Api.Controllers
 
                 return Ok(new { message = "Simulaciones limpiadas correctamente (Archivos y Base de Datos)." });
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudieron limpiar las simulaciones.");
             }
         }
         [HttpPost("open-excel")]
+        [RequireAdminApiKey]
         public async Task<IActionResult> OpenExcel()
         {
+            if (!_options.Enabled) return ApiErrorResponses.BadRequest(this, "El módulo de simulación está desactivado.");
+
             try
             {
-                string path = @"e:\Empresas\GMV\Proyectos Antigravity\Certificacion-wpt\Documentos\Simulacion\130252181-20032026171029-Simulacion-BackUp.xlsx";
+                string path = GetFullPath(_options.ExcelSimulationPath);
                 if (!System.IO.File.Exists(path)) return BadRequest(new { error = "Archivo no encontrado en: " + path });
 
                 var bytes = await System.IO.File.ReadAllBytesAsync(path);
@@ -625,9 +605,9 @@ namespace FacturacionDGII.Api.Controllers
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     Path.GetFileName(path));
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                return BadRequest(new { error = ex.Message });
+                return ApiErrorResponses.BadRequest(this, "No se pudo abrir el archivo Excel de simulacion.");
             }
         }
     }

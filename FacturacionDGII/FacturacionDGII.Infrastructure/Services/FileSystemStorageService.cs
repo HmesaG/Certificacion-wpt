@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -11,94 +12,111 @@ namespace FacturacionDGII.Infrastructure.Services
 {
     public class FileSystemStorageService : IStorageService
     {
-        private readonly string _basePath;
+        private readonly string _ecfBasePath;
+        private readonly string _rfceBasePath;
+        private readonly string _acecfBasePath;
+        private readonly string _acecfSignedBasePath;
         private readonly ILogger<FileSystemStorageService>? _logger;
 
-        // Estructura jerárquica: Empresas/{RNC}/{TipoDocumento}/
+        // Estructura jerarquica por raiz: {Root}/{RNC}/{TipoDocumento}/
         private static readonly Dictionary<DocumentType, string> DocumentTypeFolders = new()
         {
-            { DocumentType.ECF, "ECFs/Generated" },
-            { DocumentType.ECF_Signed, "ECFs/Signed" },
-            { DocumentType.RFCE, "RFCEs" },
-            { DocumentType.ACECF, "ACECFs/Unsigned" },
-            { DocumentType.ACECF_Signed, "ACECFs/Signed" },
+            { DocumentType.ECF, Path.Combine("ECFs", "Generated") },
+            { DocumentType.ECF_Signed, Path.Combine("ECFs", "Signed") },
+            { DocumentType.RFCE, string.Empty },
+            { DocumentType.ACECF, "Unsigned" },
+            { DocumentType.ACECF_Signed, "Signed" },
             { DocumentType.Logs, "Logs" },
             { DocumentType.Certificates, "Certificates" }
         };
 
         public FileSystemStorageService(IOptions<DgiiOptions> options, ILogger<FileSystemStorageService>? logger = null)
         {
-            _basePath = Path.IsPathRooted(options.Value.StoragePath)
-                ? options.Value.StoragePath
-                : Path.Combine(Directory.GetCurrentDirectory(), options.Value.StoragePath);
+            _ecfBasePath = ResolvePath(options.Value.StoragePath);
+            _rfceBasePath = ResolvePath(options.Value.RfceStoragePath);
+            _acecfBasePath = ResolvePath(options.Value.AcecfStoragePath);
+            _acecfSignedBasePath = ResolvePath(options.Value.AcecfSignedStoragePath);
             _logger = logger;
 
-            if (!Directory.Exists(_basePath))
-            {
-                Directory.CreateDirectory(_basePath);
-            }
+            EnsureDirectory(_ecfBasePath);
+            EnsureDirectory(_rfceBasePath);
+            EnsureDirectory(_acecfBasePath);
+            EnsureDirectory(_acecfSignedBasePath);
         }
 
-        // ==================== MÉTODOS LEGACY (sin RNC) ====================
+        // ==================== METODOS LEGACY (sin RNC) ====================
         public async Task<string> SaveXmlAsync(string fileName, string content)
         {
-            string filePath = Path.Combine(_basePath, fileName);
+            string filePath = Path.Combine(_ecfBasePath, fileName);
             await File.WriteAllTextAsync(filePath, content);
             return filePath;
         }
 
         public async Task<string> GetXmlAsync(string fileName)
         {
-            string filePath = Path.Combine(_basePath, fileName);
+            string filePath = Path.Combine(_ecfBasePath, fileName);
             if (File.Exists(filePath))
             {
                 return await File.ReadAllTextAsync(filePath);
             }
+
             return null;
         }
 
         public bool Exists(string fileName)
         {
-            return File.Exists(Path.Combine(_basePath, fileName));
+            return File.Exists(Path.Combine(_ecfBasePath, fileName));
         }
 
-        // ==================== MÉTODOS CON RNC (ESTRUCTURA PLANA - LEGACY) ====================
+        // ==================== METODOS CON RNC (ESTRUCTURA PLANA - LEGACY) ====================
         public async Task<string> SaveXmlAsync(string fileName, string content, string rnc)
         {
-            // Redirige a la nueva estructura jerárquica
             return await SaveXmlAsync(fileName, content, rnc, DocumentType.ECF_Signed);
         }
 
         public async Task<string> GetXmlAsync(string fileName, string rnc)
         {
-            // Primero busca en la nueva estructura jerárquica
             var result = await GetXmlAsync(fileName, rnc, DocumentType.ECF_Signed);
-            if (result != null) return result;
+            if (result != null)
+            {
+                return result;
+            }
 
-            // Fallback a estructura plana legacy
             result = await GetXmlAsync(fileName, rnc, DocumentType.ECF);
-            if (result != null) return result;
+            if (result != null)
+            {
+                return result;
+            }
 
-            // Búsqueda amplia en todas las subcarpetas del RNC
             return await FindInRncSubdirectories(fileName, rnc);
         }
 
         public bool Exists(string fileName, string rnc)
         {
-            // Busca en todas las ubicaciones posibles
-            if (Exists(fileName, rnc, DocumentType.ECF_Signed)) return true;
-            if (Exists(fileName, rnc, DocumentType.ECF)) return true;
-
-            // Búsqueda amplia
-            string rncFolder = Path.Combine(_basePath, rnc);
-            if (Directory.Exists(rncFolder))
+            if (Exists(fileName, rnc, DocumentType.ECF_Signed))
             {
-                return Directory.EnumerateFiles(rncFolder, fileName, SearchOption.AllDirectories).Any();
+                return true;
             }
+
+            if (Exists(fileName, rnc, DocumentType.ECF))
+            {
+                return true;
+            }
+
+            foreach (var rootPath in GetLegacySearchRoots())
+            {
+                string rncFolder = Path.Combine(rootPath, rnc);
+                if (Directory.Exists(rncFolder) &&
+                    Directory.EnumerateFiles(rncFolder, fileName, SearchOption.AllDirectories).Any())
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
-        // ==================== NUEVOS MÉTODOS CON JERARQUÍA ====================
+        // ==================== NUEVOS METODOS CON JERARQUIA ====================
         public async Task<string> SaveXmlAsync(string fileName, string content, string rnc, DocumentType docType)
         {
             if (string.IsNullOrWhiteSpace(rnc))
@@ -107,7 +125,6 @@ namespace FacturacionDGII.Infrastructure.Services
                 return await SaveXmlAsync(fileName, content);
             }
 
-            // Estructura: Empresas/{RNC}/{TipoDocumento}/filename.xml
             string folderPath = GetOrCreateFolderPath(rnc, docType);
             string filePath = Path.Combine(folderPath, fileName);
 
@@ -123,6 +140,7 @@ namespace FacturacionDGII.Infrastructure.Services
             {
                 return await File.ReadAllTextAsync(filePath);
             }
+
             return null;
         }
 
@@ -140,36 +158,27 @@ namespace FacturacionDGII.Infrastructure.Services
 
         public string GetFolderPath(string rnc, DocumentType docType)
         {
+            string basePath = GetBasePath(docType);
             string relativePath = DocumentTypeFolders.TryGetValue(docType, out var folder)
                 ? folder
                 : "Misc";
 
-            return Path.Combine(_basePath, rnc, relativePath);
+            if (string.IsNullOrWhiteSpace(rnc))
+            {
+                return string.IsNullOrWhiteSpace(relativePath)
+                    ? basePath
+                    : Path.Combine(basePath, relativePath);
+            }
+
+            return string.IsNullOrWhiteSpace(relativePath)
+                ? Path.Combine(basePath, rnc)
+                : Path.Combine(basePath, rnc, relativePath);
         }
 
         // ==================== UTILIDADES ====================
         public Task<int> ClearXmlFilesAsync()
         {
-            if (!Directory.Exists(_basePath))
-            {
-                return Task.FromResult(0);
-            }
-
-            var deletedCount = 0;
-            foreach (var filePath in Directory.EnumerateFiles(_basePath, "*.xml", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    File.Delete(filePath);
-                    deletedCount++;
-                }
-                catch
-                {
-                    // Si un archivo está bloqueado, seguimos con los demás.
-                }
-            }
-
-            return Task.FromResult(deletedCount);
+            return Task.FromResult(DeleteXmlFiles(_ecfBasePath, _acecfBasePath, _acecfSignedBasePath));
         }
 
         public Task<int> ClearByRncAsync(string rnc)
@@ -179,30 +188,33 @@ namespace FacturacionDGII.Infrastructure.Services
                 return Task.FromResult(0);
             }
 
-            string rncFolder = Path.Combine(_basePath, rnc);
-            if (!Directory.Exists(rncFolder))
-            {
-                return Task.FromResult(0);
-            }
-
             var deletedCount = 0;
-            foreach (var filePath in Directory.EnumerateFiles(rncFolder, "*.xml", SearchOption.AllDirectories))
+            foreach (var rootPath in GetLegacySearchRoots())
             {
-                try
+                string rncFolder = Path.Combine(rootPath, rnc);
+                if (!Directory.Exists(rncFolder))
                 {
-                    File.Delete(filePath);
-                    deletedCount++;
+                    continue;
                 }
-                catch (Exception ex)
+
+                foreach (var filePath in Directory.EnumerateFiles(rncFolder, "*.xml", SearchOption.AllDirectories))
                 {
-                    _logger?.LogWarning(ex, "No se pudo borrar archivo {File}", filePath);
+                    try
+                    {
+                        File.Delete(filePath);
+                        deletedCount++;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "No se pudo borrar archivo {File}", filePath);
+                    }
                 }
             }
 
             return Task.FromResult(deletedCount);
         }
 
-        // ==================== MÉTODOS PRIVADOS ====================
+        // ==================== METODOS PRIVADOS ====================
         private string GetOrCreateFolderPath(string rnc, DocumentType docType)
         {
             string folderPath = GetFolderPath(rnc, docType);
@@ -223,23 +235,85 @@ namespace FacturacionDGII.Infrastructure.Services
                 return await GetXmlAsync(fileName);
             }
 
-            string rncFolder = Path.Combine(_basePath, rnc);
-            if (!Directory.Exists(rncFolder))
+            foreach (var rootPath in GetLegacySearchRoots())
             {
-                return await GetXmlAsync(fileName);
+                string rncFolder = Path.Combine(rootPath, rnc);
+                if (!Directory.Exists(rncFolder))
+                {
+                    continue;
+                }
+
+                var foundFile = Directory.EnumerateFiles(rncFolder, fileName, SearchOption.AllDirectories).FirstOrDefault();
+                if (foundFile != null)
+                {
+                    _logger?.LogDebug("Archivo {FileName} encontrado en: {Path}", fileName, foundFile);
+                    return await File.ReadAllTextAsync(foundFile);
+                }
             }
 
-            // Busca en todas las subcarpetas del RNC
-            var foundFile = Directory.EnumerateFiles(rncFolder, fileName, SearchOption.AllDirectories).FirstOrDefault();
-
-            if (foundFile != null)
-            {
-                _logger?.LogDebug("Archivo {FileName} encontrado en: {Path}", fileName, foundFile);
-                return await File.ReadAllTextAsync(foundFile);
-            }
-
-            // Último fallback: estructura plana legacy en basePath
             return await GetXmlAsync(fileName);
+        }
+
+        private string GetBasePath(DocumentType docType)
+        {
+            return docType switch
+            {
+                DocumentType.RFCE => _rfceBasePath,
+                DocumentType.ACECF => _acecfBasePath,
+                DocumentType.ACECF_Signed => _acecfSignedBasePath,
+                _ => _ecfBasePath
+            };
+        }
+
+        private string[] GetLegacySearchRoots()
+        {
+            return new[]
+            {
+                _ecfBasePath,
+                _rfceBasePath,
+                _acecfBasePath,
+                _acecfSignedBasePath
+            }
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        }
+
+        private static string ResolvePath(string configuredPath)
+        {
+            return Path.IsPathRooted(configuredPath)
+                ? configuredPath
+                : Path.Combine(Directory.GetCurrentDirectory(), configuredPath);
+        }
+
+        private static void EnsureDirectory(string path)
+        {
+            if (!Directory.Exists(path))
+            {
+                Directory.CreateDirectory(path);
+            }
+        }
+
+        private static int DeleteXmlFiles(params string[] roots)
+        {
+            var deletedCount = 0;
+
+            foreach (var root in roots.Where(Directory.Exists))
+            {
+                foreach (var filePath in Directory.EnumerateFiles(root, "*.xml", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        File.Delete(filePath);
+                        deletedCount++;
+                    }
+                    catch
+                    {
+                        // Si un archivo esta bloqueado, seguimos con los demas.
+                    }
+                }
+            }
+
+            return deletedCount;
         }
     }
 }

@@ -13,6 +13,25 @@ namespace FacturacionDGII.Infrastructure.Data
         public DbSet<EcfDocument> EcfDocuments { get; set; }
         public DbSet<Empresa> Empresas { get; set; }
 
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var entries = ChangeTracker
+                .Entries()
+                .Where(e => e.Entity is EcfDocument && (e.State == EntityState.Added || e.State == EntityState.Modified));
+
+            foreach (var entityEntry in entries)
+            {
+                ((EcfDocument)entityEntry.Entity).UpdatedAt = DateTime.UtcNow;
+
+                if (entityEntry.State == EntityState.Added)
+                {
+                    ((EcfDocument)entityEntry.Entity).CreatedAt = DateTime.UtcNow;
+                }
+            }
+
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -64,7 +83,7 @@ namespace FacturacionDGII.Infrastructure.Data
                 entity.Property(e => e.RazonSocial).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Ambiente).HasMaxLength(20).HasDefaultValue("Certification");
                 entity.Property(e => e.CertificatePath).HasMaxLength(500);
-                entity.Property(e => e.CertificatePassword).HasMaxLength(100);
+                entity.Property(e => e.CertificatePassword).HasMaxLength(512);
 
                 // RNC debe ser único por empresa
                 entity.HasIndex(e => e.Rnc)

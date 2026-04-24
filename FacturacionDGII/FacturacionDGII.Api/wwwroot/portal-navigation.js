@@ -1,9 +1,9 @@
 (function () {
-    // Configuración del menú principal
     const MENU_CONFIG = [
+        { id: 'dashboard', label: 'Dashboard', hint: 'Vista general del portal', icon: '&#127968;', href: '/dashboard.html', page: 'dashboard' },
         { id: 'empresas', label: 'Empresas', hint: 'Gestión multi-tenant', icon: '&#127970;', href: '/empresas.html', page: 'empresas' },
         { divider: true },
-        { id: 'facturas', label: 'Facturas e-CF', hint: 'Comprobantes electrónicos', icon: '&#128196;', href: '/index.html', page: 'dashboard' },
+        { id: 'facturas', label: 'Comprobantes e-CF', hint: 'Comprobantes electrónicos', icon: '&#128196;', href: '/comprobantes-ecf.html', page: 'ecf', keepEmpresaContext: true },
         { id: 'aprobaciones', label: 'Aprobaciones', hint: 'Flujo ACECF', icon: '&#129309;', href: '/aprobaciones-comerciales.html', page: 'aprobaciones' },
         { divider: true },
         { id: 'simulacion', label: 'Simulación', hint: 'Metas DGII', icon: '&#128200;', href: '/simulacion-ecf.html', page: 'simulacion' },
@@ -14,22 +14,27 @@
         return document.body.dataset.portalPage || 'dashboard';
     }
 
+    function buildItemHref(item, empresaId) {
+        if (item.keepEmpresaContext && empresaId) {
+            return `${item.href}?empresaId=${empresaId}`;
+        }
+
+        return item.href;
+    }
+
     function renderSidebar() {
         const sidebar = document.querySelector('.sidebar');
         if (!sidebar) return;
 
         const currentPage = getCurrentPage();
         const empresaSelector = document.getElementById('globalEmpresaSelector');
-        const empresaId = empresaSelector?.value || '';
+        const empresaId = empresaSelector?.value || localStorage.getItem('activeEmpresaId') || '';
 
-        // Generar HTML del menú
-        const menuHTML = MENU_CONFIG.map(item => {
+        const menuHTML = MENU_CONFIG.map((item) => {
             if (item.divider) return '<hr class="nav-divider">';
 
             const isActive = item.page === currentPage;
-            const href = item.page === 'dashboard' && empresaId
-                ? `${item.href}?empresaId=${empresaId}`
-                : item.href;
+            const href = buildItemHref(item, empresaId);
 
             return `
                 <a href="${href}"
@@ -48,14 +53,14 @@
         sidebar.innerHTML = `
             <div class="sidebar-header">
                 <div class="sidebar-brand">
-                    <div class="sidebar-logo">A</div>
+                    <div class="sidebar-logo">C</div>
                     <div class="sidebar-brand-text">
-                        <div class="sidebar-title">Antigravity</div>
+                        <div class="sidebar-title">Certificador WPT</div>
                         <div class="sidebar-subtitle">Portal DGII</div>
                     </div>
                 </div>
             </div>
-            <nav class="nav-links" aria-label="Navegación principal">
+            <nav class="nav-links" aria-label="Navegacion principal">
                 ${menuHTML}
             </nav>
             <div class="sidebar-footer">
@@ -64,28 +69,73 @@
         `;
     }
 
+    function getPageConfig() {
+        const page = getCurrentPage();
+        const configs = {
+            dashboard: {
+                eyebrow: 'Centro de Control',
+                title: 'Dashboard Operativo',
+                description: 'Acceso rápido a empresas, comprobantes e-CF, aprobaciones y simulación.'
+            },
+            empresas: {
+                eyebrow: 'Configuración',
+                title: 'Gestión de Empresas',
+                description: 'Administre emisores, certificados y la vista filtrada de la empresa activa.'
+            },
+            ecf: {
+                eyebrow: 'Facturación Electrónica',
+                title: 'Comprobantes e-CF',
+                description: 'Cargue, valide y envíe comprobantes fiscales electrónicos a la DGII.'
+            },
+            aprobaciones: {
+                eyebrow: 'Flujo Comercial',
+                title: 'Aprobaciones ACECF',
+                description: 'Gestión centralizada para la generación y envío de aprobaciones comerciales.'
+            },
+            simulacion: {
+                eyebrow: 'Certificación',
+                title: 'Simulación de Metas',
+                description: 'Verifique el cumplimiento de requisitos DGII antes de la certificación formal.'
+            },
+            instructivo: {
+                eyebrow: 'Soporte y Guía',
+                title: 'Instructivo Operativo',
+                description: 'Orden crítico para el envío de ECF y RFCE durante la certificación.'
+            }
+        };
+
+        return configs[page] || configs.dashboard;
+    }
+
     function renderPageHeader() {
         const mainContent = document.querySelector('.main-content');
         if (!mainContent) return;
 
-        // Verificar si ya existe un header unificado
-        let unifiedHeader = document.querySelector('.unified-header');
+        const unifiedHeader = document.querySelector('.unified-header');
         if (unifiedHeader) return;
 
-        // Obtener configuración de la página actual
+        const currentPage = getCurrentPage();
         const pageConfig = getPageConfig();
 
-        // Crear el header unificado
+        // On dashboard, we hide titles to avoid duplication with the Hero section
+        const titlesHTML = currentPage === 'dashboard' ? '' : `
+            <div class="header-titles">
+                <div class="eyebrow">${pageConfig.eyebrow}</div>
+                <h1>${pageConfig.title}</h1>
+                <p>${pageConfig.description}</p>
+            </div>
+        `;
+
         const headerHTML = `
             <header class="unified-header">
                 <div class="header-main">
-                    <div class="header-titles">
-                        <div class="eyebrow">${pageConfig.eyebrow}</div>
-                        <h1>${pageConfig.title}</h1>
-                        <p>${pageConfig.description}</p>
-                    </div>
-                    <div class="header-actions">
-                        <!-- Theme Toggle Centralizado -->
+                    ${titlesHTML}
+                    <div class="header-actions" ${currentPage === 'dashboard' ? 'style="margin-left: auto;"' : ''}>
+                        <div class="header-tools" style="display: flex; align-items: center; gap: 0.75rem; margin-right: 1.5rem;">
+                            <button type="button" class="btn btn-icon btn-glass" onclick="onGlobalEmpresaChange()" title="Refrescar datos de la página">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+                            </button>
+                        </div>
                         <div class="theme-toggle-container" role="group" aria-label="Selector de tema" style="margin-right: 1rem;">
                             <button type="button" class="theme-toggle-btn" data-theme-option="light" aria-label="Cambiar a tema claro" title="Claro" onclick="window.ThemeManager && window.ThemeManager.setTheme('light')">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -108,54 +158,18 @@
             </header>
         `;
 
-        // Insertar al inicio del main-content
         mainContent.insertAdjacentHTML('afterbegin', headerHTML);
     }
 
-    function getPageConfig() {
-        const page = getCurrentPage();
-        const configs = {
-            empresas: {
-                eyebrow: 'Configuración',
-                title: 'Gestión de Empresas',
-                description: 'Administre los emisores multi-tenant y sus certificados digitales.'
-            },
-            dashboard: {
-                eyebrow: 'Facturación Electrónica',
-                title: 'Facturas e-CF',
-                description: 'Cargue, valide y envíe comprobantes fiscales electrónicos a la DGII.'
-            },
-            aprobaciones: {
-                eyebrow: 'Flujo Comercial',
-                title: 'Aprobaciones ACECF',
-                description: 'Gestión centralizada para la generación y envío de aprobaciones comerciales.'
-            },
-            simulacion: {
-                eyebrow: 'Certificación',
-                title: 'Simulación de Metas',
-                description: 'Verifique el cumplimiento de requisitos DGII antes de la certificación formal.'
-            },
-            instructivo: {
-                eyebrow: 'Soporte y Guía',
-                title: 'Instructivo Operativo',
-                description: 'Orden crítico para el envío de ECF y RFCE durante la certificación.'
-            }
-        };
-        return configs[page] || configs.dashboard;
-    }
-
-    // Función global para cambio de empresa
-    window.onGlobalEmpresaChange = async function() {
+    window.onGlobalEmpresaChange = async function () {
         const selector = document.getElementById('globalEmpresaSelector');
         const empresaId = selector?.value || '';
 
-        // Guardar en localStorage
         localStorage.setItem('activeEmpresaId', empresaId);
+        renderSidebar();
 
-        // Dispatch event para que las páginas escuchen
         window.dispatchEvent(new CustomEvent('empresaChanged', { detail: { empresaId } }));
 
-        // Recargar datos si existen funciones específicas de la página
         if (typeof loadDocuments === 'function') loadDocuments();
         if (typeof loadRfceDocuments === 'function') loadRfceDocuments();
         if (typeof loadSendLog === 'function') loadSendLog();
@@ -163,7 +177,6 @@
         if (typeof loadSimulationData === 'function') loadSimulationData();
     };
 
-    // Cargar empresas en el selector global
     async function loadGlobalEmpresas() {
         const selector = document.getElementById('globalEmpresaSelector');
         if (!selector) return;
@@ -173,20 +186,20 @@
             if (!res.ok) throw new Error('Failed to load empresas');
 
             const empresas = await res.json();
-
             let options = '<option value="">Seleccione una empresa...</option>';
-            empresas.forEach(emp => {
+
+            empresas.forEach((emp) => {
                 const rnc = emp.rnc || 'N/A';
                 const razon = emp.razonSocial || 'Sin nombre';
                 options += `<option value="${emp.id}">${razon} (${rnc})</option>`;
             });
+
             selector.innerHTML = options;
 
-            // Restaurar selección previa
             const savedId = localStorage.getItem('activeEmpresaId');
-            if (savedId && Array.from(selector.options).some(o => o.value === savedId)) {
+            if (savedId && Array.from(selector.options).some((o) => o.value === savedId)) {
                 selector.value = savedId;
-                // Disparar evento inicial
+                renderSidebar();
                 window.dispatchEvent(new CustomEvent('empresaChanged', { detail: { empresaId: savedId } }));
             }
         } catch (err) {
@@ -195,24 +208,33 @@
         }
     }
 
-    // Inicialización
     function init() {
         renderSidebar();
         renderPageHeader();
         loadGlobalEmpresas();
-
-        // Auto-refresh de empresas cada 5 minutos
         setInterval(loadGlobalEmpresas, 300000);
     }
 
-    // Exportar funciones globales
+    function getSelectedEmpresaId() {
+        const selector = document.getElementById('globalEmpresaSelector');
+        return selector?.value || localStorage.getItem('activeEmpresaId') || '';
+    }
+
+    function withEmpresaScope(url) {
+        const empresaId = getSelectedEmpresaId();
+        if (!empresaId) return url;
+        const separator = url.includes('?') ? '&' : '?';
+        return `${url}${separator}empresaId=${encodeURIComponent(empresaId)}`;
+    }
+
     window.portalNavigation = {
         refresh: renderSidebar,
         getCurrentPage,
-        getPageConfig
+        getPageConfig,
+        getSelectedEmpresaId,
+        withEmpresaScope
     };
 
-    // Inicializar cuando el DOM esté listo
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {

@@ -9,6 +9,7 @@ using System.Xml.Linq;
 using ClosedXML.Excel;
 using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
+using FacturacionDGII.Infrastructure.Data;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -30,6 +31,8 @@ namespace FacturacionDGII.Infrastructure.Services
         };
 
         private readonly IECFService _ecfService;
+        private readonly IDgiiXmlSigner _xmlSigner;
+        private readonly ApplicationDbContext _context;
         private readonly IStorageService _storageService;
         private readonly ILogger<AcecfDocumentService>? _logger;
         private readonly string _indexPath;
@@ -37,11 +40,15 @@ namespace FacturacionDGII.Infrastructure.Services
 
         public AcecfDocumentService(
             IECFService ecfService,
+            IDgiiXmlSigner xmlSigner,
+            ApplicationDbContext context,
             IStorageService storageService,
             IOptions<DgiiOptions> options,
             ILogger<AcecfDocumentService>? logger = null)
         {
             _ecfService = ecfService;
+            _xmlSigner = xmlSigner;
+            _context = context;
             _storageService = storageService;
             _logger = logger;
             // El índice se guarda en la raíz de StoragePath
@@ -51,14 +58,14 @@ namespace FacturacionDGII.Infrastructure.Services
             _indexPath = Path.Combine(basePath, "acecf-index.json");
         }
 
-        public async Task<int> GenerateFromExcelAsync(string excelPath)
+        public async Task<int> GenerateFromExcelAsync(string excelPath, string? rncEmisor = null)
         {
             if (!File.Exists(excelPath))
             {
                 throw new FileNotFoundException("Excel file not found.", excelPath);
             }
 
-            await ClearAsync();
+            await ClearAsync(rncEmisor);
 
             using var workbook = new XLWorkbook(excelPath);
             var worksheet = workbook.Worksheets.FirstOrDefault(ws =>
@@ -89,6 +96,11 @@ namespace FacturacionDGII.Infrastructure.Services
                 }
 
                 var doc = MapRow(row, colMap, sequence);
+                if (!string.IsNullOrWhiteSpace(rncEmisor) &&
+                    !string.Equals(doc.RncEmisor, rncEmisor, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 var xml = BuildAcecfXml(doc);
                 var validation = _ecfService.ValidateAgainstXsd(xml, "ACECF");
 
@@ -111,29 +123,50 @@ namespace FacturacionDGII.Infrastructure.Services
                 sequence++;
             }
 
-            SaveIndex(docs);
+            lock (_lock)
+            {
+                if (string.IsNullOrWhiteSpace(rncEmisor))
+                {
+                    SaveIndex(docs);
+                }
+                else
+                {
+                    var merged = LoadIndex()
+                        .Where(d => !string.Equals(d.RncEmisor, rncEmisor, StringComparison.OrdinalIgnoreCase))
+                        .Concat(docs)
+                        .OrderBy(d => d.Sequence)
+                        .ToList();
+                    SaveIndex(merged);
+                }
+            }
             return docs.Count;
         }
 
-        public Task<IReadOnlyList<AcecfDocumentInfo>> ListAsync()
+        public Task<IReadOnlyList<AcecfDocumentInfo>> ListAsync(string? rncEmisor = null)
         {
             lock (_lock)
             {
-                return Task.FromResult((IReadOnlyList<AcecfDocumentInfo>)LoadIndex()
+                var docs = LoadIndex().AsEnumerable();
+                if (!string.IsNullOrWhiteSpace(rncEmisor))
+                {
+                    docs = docs.Where(d => string.Equals(d.RncEmisor, rncEmisor, StringComparison.OrdinalIgnoreCase));
+                }
+
+                return Task.FromResult((IReadOnlyList<AcecfDocumentInfo>)docs
                     .OrderBy(d => d.Sequence)
                     .ToList());
             }
         }
 
-        public async Task<AcecfDocumentInfo?> GetByEncfAsync(string encf)
+        public async Task<AcecfDocumentInfo?> GetByEncfAsync(string encf, string? rncEmisor = null)
         {
-            var docs = await ListAsync();
+            var docs = await ListAsync(rncEmisor);
             return docs.FirstOrDefault(d => NormalizeEncf(d.ENcf) == NormalizeEncf(encf));
         }
 
-        public async Task<string?> GetXmlContentAsync(string encf, bool signed = false)
+        public async Task<string?> GetXmlContentAsync(string encf, bool signed = false, string? rncEmisor = null)
         {
-            var doc = await GetByEncfAsync(encf);
+            var doc = await GetByEncfAsync(encf, rncEmisor);
             if (doc == null)
             {
                 return null;
@@ -148,9 +181,9 @@ namespace FacturacionDGII.Infrastructure.Services
             return await File.ReadAllTextAsync(path);
         }
 
-        public async Task<XsdValidationResult> ValidateAsync(string encf, bool signed = false)
+        public async Task<XsdValidationResult> ValidateAsync(string encf, bool signed = false, string? rncEmisor = null)
         {
-            var doc = await GetByEncfAsync(encf) ?? throw new InvalidOperationException("Documento ACECF no encontrado.");
+            var doc = await GetByEncfAsync(encf, rncEmisor) ?? throw new InvalidOperationException("Documento ACECF no encontrado.");
             string? path = signed ? doc.SignedFilePath : doc.FilePath;
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             {
@@ -172,9 +205,9 @@ namespace FacturacionDGII.Infrastructure.Services
             return result;
         }
 
-        public async Task<AcecfDocumentInfo> SignAsync(string encf)
+        public async Task<AcecfDocumentInfo> SignAsync(string encf, string? rncEmisor = null)
         {
-            var doc = await GetByEncfAsync(encf) ?? throw new InvalidOperationException("Documento ACECF no encontrado.");
+            var doc = await GetByEncfAsync(encf, rncEmisor) ?? throw new InvalidOperationException("Documento ACECF no encontrado.");
             if (string.IsNullOrWhiteSpace(doc.FilePath) || !File.Exists(doc.FilePath))
             {
                 throw new InvalidOperationException("XML fuente no encontrado.");
@@ -191,7 +224,10 @@ namespace FacturacionDGII.Infrastructure.Services
                 throw new InvalidOperationException(doc.Message);
             }
 
-            var signedXml = _ecfService.SignXml(xmlContent, validateXsd: false);
+            var empresaId = ResolveEmpresaId(doc.RncEmisor);
+            var signedXml = empresaId.HasValue
+                ? _xmlSigner.Sign(xmlContent, empresaId.Value)
+                : _ecfService.SignXml(xmlContent, validateXsd: false);
             var signedValidation = _ecfService.ValidateAgainstXsd(signedXml, "ACECF");
             if (!signedValidation.IsValid)
             {
@@ -217,20 +253,35 @@ namespace FacturacionDGII.Infrastructure.Services
             return doc;
         }
 
-        public Task<int> ClearAsync()
+        public Task<int> ClearAsync(string? rncEmisor = null)
         {
-            // Limpia todos los archivos ACECF a través del IStorageService
-            int deleted = _storageService.ClearXmlFilesAsync().Result;
-
             lock (_lock)
             {
-                if (File.Exists(_indexPath))
-                {
-                    File.Delete(_indexPath);
-                }
-            }
+                var docs = LoadIndex();
+                var targets = string.IsNullOrWhiteSpace(rncEmisor)
+                    ? docs
+                    : docs.Where(d => string.Equals(d.RncEmisor, rncEmisor, StringComparison.OrdinalIgnoreCase)).ToList();
 
-            return Task.FromResult(deleted);
+                int deleted = DeleteAcecfFiles(targets);
+
+                if (string.IsNullOrWhiteSpace(rncEmisor))
+                {
+                    if (File.Exists(_indexPath))
+                    {
+                        File.Delete(_indexPath);
+                    }
+                }
+                else
+                {
+                    var remaining = docs
+                        .Where(d => !string.Equals(d.RncEmisor, rncEmisor, StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(d => d.Sequence)
+                        .ToList();
+                    SaveIndex(remaining);
+                }
+
+                return Task.FromResult(deleted);
+            }
         }
 
         public Task SaveAsync(AcecfDocumentInfo doc)
@@ -238,7 +289,9 @@ namespace FacturacionDGII.Infrastructure.Services
             lock (_lock)
             {
                 var docs = LoadIndex();
-                var existingIndex = docs.FindIndex(item => NormalizeEncf(item.ENcf) == NormalizeEncf(doc.ENcf));
+                var existingIndex = docs.FindIndex(item =>
+                    NormalizeEncf(item.ENcf) == NormalizeEncf(doc.ENcf) &&
+                    string.Equals(item.RncEmisor, doc.RncEmisor, StringComparison.OrdinalIgnoreCase));
                 if (existingIndex >= 0)
                 {
                     docs[existingIndex] = doc;
@@ -366,21 +419,21 @@ namespace FacturacionDGII.Infrastructure.Services
             return $"{doc.RncComprador}{doc.ENcf}_ACECF.xml";
         }
 
-        private int DeleteXmlFiles(string path)
+        private int DeleteAcecfFiles(IEnumerable<AcecfDocumentInfo> docs)
         {
-            if (!Directory.Exists(path))
-            {
-                return 0;
-            }
-
             int deleted = 0;
-            // Search recursively in RNC subfolders
-            foreach (var file in Directory.EnumerateFiles(path, "*.xml", SearchOption.AllDirectories))
+            foreach (var file in docs
+                .SelectMany(d => new[] { d.FilePath, d.SignedFilePath })
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 try
                 {
-                    File.Delete(file);
-                    deleted++;
+                    if (File.Exists(file))
+                    {
+                        File.Delete(file);
+                        deleted++;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -413,6 +466,19 @@ namespace FacturacionDGII.Infrastructure.Services
         {
             var json = JsonSerializer.Serialize(docs.OrderBy(d => d.Sequence), JsonOptions());
             File.WriteAllText(_indexPath, json);
+        }
+
+        private int? ResolveEmpresaId(string? rncEmisor)
+        {
+            if (string.IsNullOrWhiteSpace(rncEmisor))
+            {
+                return null;
+            }
+
+            return _context.Empresas
+                .Where(e => e.Activa && e.Rnc == rncEmisor)
+                .Select(e => (int?)e.Id)
+                .FirstOrDefault();
         }
 
         private static string NormalizeEncf(string? encf)

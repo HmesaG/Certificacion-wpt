@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="/logo-app.png" type="image/png">
-    <title>Aprobaciones Comerciales - Antigravity DGII</title>
+    <title>Aprobaciones Comerciales - Certificador WPT</title>
     <meta name="description" content="Gestión centralizada de Aprobaciones Comerciales ACECF para el flujo de certificación DGII.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/design-system.css">
     <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/auth-client.js" defer></script>
     <script src="/portal-navigation.js" defer></script>
     <script src="/theme-toggle.js" defer></script>
     <style>
@@ -24,15 +26,9 @@
         </aside>
 
         <main class="main-content">
-            <header class="unified-header">
-                <div class="header-main">
-                    <div class="header-titles">
-                        <span class="eyebrow">Flujo Comercial</span>
-                        <h1>Aprobaciones ACECF</h1>
-                        <p>Gestión centralizada para la generación y envío de aprobaciones comerciales.</p>
-                    </div>
-                </div>
-            </header>
+            <div class="notice info my-4" id="scopeNotice">
+                Esta pagina trabaja con ACECF y respeta la empresa activa seleccionada en el encabezado.
+            </div>
 
             <div class="action-bar animate-in" style="animation-delay: 0.1s">
                 <div class="action-bar-group">
@@ -160,6 +156,12 @@
         const apiBase = '/api/AprobacionComercial';
         let noticeTimer = null;
 
+        window.addEventListener('empresaChanged', (e) => {
+            const empresaId = e.detail?.empresaId;
+            console.log('Scope changed to:', empresaId);
+            loadDocuments();
+        });
+
         function showLoading(show) {
             document.getElementById('loadingText').style.display = show ? 'inline-block' : 'none';
         }
@@ -179,7 +181,7 @@
             const formData = new FormData();
             formData.append('file', input.files[0]);
             try {
-                const res = await fetch(`${apiBase}/process-excel`, { method: 'POST', body: formData });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/process-excel`), { method: 'POST', body: formData });
                 const data = await res.json();
                 if (res.ok) {
                     showNotice(data.message, 'success');
@@ -198,8 +200,8 @@
         async function loadDocuments() {
             try {
                 const [docsRes, logsRes] = await Promise.all([
-                    fetch(`${apiBase}/documents`),
-                    fetch(`${apiBase}/send-log`)
+                    fetch(portalNavigation.withEmpresaScope(`${apiBase}/documents`)),
+                    fetch(portalNavigation.withEmpresaScope(`${apiBase}/send-log`))
                 ]);
                 const docs = await docsRes.json();
                 const logs = await logsRes.json();
@@ -279,7 +281,7 @@
         async function signOne(encf) {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/sign/${encf}`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/sign/${encf}`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(res.ok ? `Firmado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -289,7 +291,7 @@
         async function sendOne(encf) {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/send/${encf}`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/send/${encf}`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(res.ok ? `Enviado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -299,7 +301,7 @@
         async function checkOne(encf) {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/status/${encf}`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/status/${encf}`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(res.ok ? `Estado actualizado: ${encf}` : (data.error || 'Error'), res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -309,7 +311,7 @@
         async function signAll() {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/sign-all`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/sign-all`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(data.message, res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -319,7 +321,7 @@
         async function sendAll() {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/send-all`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/send-all`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(data.message, res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -329,7 +331,7 @@
         async function resendRejected() {
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/resend-rejected`, { method: 'POST' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/resend-rejected`), { method: 'POST' });
                 const data = await res.json();
                 showNotice(data.message, res.ok ? 'success' : 'error');
                 loadDocuments();
@@ -340,7 +342,11 @@
             if (!confirm('\u00bfEst\u00e1s seguro de limpiar todos los ACECF?')) return;
             showLoading(true);
             try {
-                const res = await fetch(`${apiBase}/all`, { method: 'DELETE' });
+                const res = await fetch(portalNavigation.withEmpresaScope(`${apiBase}/all`), { method: 'DELETE' });
+                const data = await res.json();
+                showNotice(data.message, 'success');
+                loadDocuments();
+            } finally { showLoading(false); }
                 const data = await res.json();
                 showNotice(data.message, 'success');
                 loadDocuments();
@@ -350,6 +356,12 @@
         // Init
         loadDocuments();
         setInterval(loadDocuments, 30000);
+        // Puente para que el selector de empresa global pueda refrescar esta página
+        window.loadSimulationData = async () => {
+            await loadLiveDocuments();
+            await loadRfceSimulados();
+            loadOverview();
+        };
     </script>
 </body>
 </html>

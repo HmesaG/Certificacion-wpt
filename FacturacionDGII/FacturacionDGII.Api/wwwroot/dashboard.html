@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" href="/logo-app.png" type="image/png">
+    <title>Dashboard Operativo - Certificador WPT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/portal-styles.css">
+    <script src="/auth-client.js" defer></script>
+    <script src="/portal-navigation.js" defer></script>
+    <script src="/theme-toggle.js" defer></script>
+    <style>
+        .dashboard-shell {
+            padding: var(--space-8);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-8);
+        }
+
+        .dashboard-hero {
+            position: relative;
+            overflow: hidden;
+            padding: var(--space-8);
+            border-radius: var(--radius-2xl);
+            background:
+                radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 42%),
+                linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.88));
+            border: 1px solid rgba(96, 165, 250, 0.22);
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+        }
+
+        .dashboard-hero::after {
+            content: '';
+            position: absolute;
+            inset: auto -10% -45% auto;
+            width: 320px;
+            height: 320px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(96, 165, 250, 0.22), transparent 68%);
+            pointer-events: none;
+        }
+
+        .dashboard-hero .eyebrow {
+            display: inline-block;
+            margin-bottom: var(--space-3);
+            color: #60a5fa;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        .dashboard-hero h2 {
+            font-size: clamp(2rem, 4vw, 3rem);
+            line-height: 1.05;
+            margin-bottom: var(--space-3);
+            max-width: 13ch;
+            color: #f8fafc;
+            text-wrap: balance;
+        }
+
+        .dashboard-hero p {
+            max-width: 60ch;
+            color: rgba(226, 232, 240, 0.9);
+            font-size: var(--font-size-lg);
+            line-height: 1.65;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: var(--space-5);
+        }
+
+        .dashboard-card {
+            display: block;
+            text-decoration: none;
+            color: inherit;
+            padding: var(--space-6);
+            border-radius: var(--radius-xl);
+            background: var(--card-bg);
+            border: 1px solid var(--color-border-default);
+            box-shadow: var(--shadow-md);
+            transition: transform var(--duration-normal) var(--ease-out),
+                        border-color var(--duration-normal) var(--ease-out),
+                        box-shadow var(--duration-normal) var(--ease-out);
+        }
+
+        .dashboard-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--color-primary-500);
+            box-shadow: 0 18px 40px rgba(59, 130, 246, 0.12);
+        }
+
+        .dashboard-card-icon {
+            width: 3rem;
+            height: 3rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-lg);
+            background: var(--color-primary-muted);
+            color: var(--color-primary-default);
+            font-size: 1.5rem;
+            margin-bottom: var(--space-4);
+        }
+
+        .dashboard-card h3 {
+            margin-bottom: var(--space-2);
+        }
+
+        .dashboard-card p {
+            color: var(--color-text-secondary);
+        }
+
+        .dashboard-note {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: var(--space-4);
+        }
+
+        .dashboard-note .card {
+            padding: var(--space-5);
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-shell {
+                padding: var(--space-5);
+            }
+
+            .dashboard-hero {
+                padding: var(--space-6);
+            }
+
+            .dashboard-hero h2 {
+                max-width: none;
+                font-size: clamp(1.9rem, 7vw, 2.5rem);
+            }
+
+            .dashboard-hero p {
+                font-size: var(--font-size-base);
+            }
+        }
+    </style>
+</head>
+<body data-portal-page="dashboard">
+    <div class="app-layout">
+        <aside class="sidebar" aria-label="Navegacion principal"></aside>
+
+        <main class="main-content">
+            <section class="dashboard-shell">
+                <section class="dashboard-hero">
+                    <span class="eyebrow">Portal Principal</span>
+                    <h2>Centro operativo de certificacion DGII</h2>
+                    <p>Entra rapido a la gestion de empresas, comprobantes e-CF, aprobaciones ACECF y simulacion sin mezclar los flujos existentes.</p>
+                </section>
+
+                <section class="dashboard-grid" aria-label="Accesos principales">
+                    <a class="dashboard-card" href="/empresas.html">
+                        <div class="dashboard-card-icon">&#127970;</div>
+                        <h3>Empresas</h3>
+                        <p>Administra emisores, certificados y configuracion por empresa activa.</p>
+                    </a>
+                    <a class="dashboard-card" href="/comprobantes-ecf.html">
+                        <div class="dashboard-card-icon">&#128196;</div>
+                        <h3>Comprobantes e-CF</h3>
+                        <p>Gestiona carga, firma, envio e historial del modulo operativo actual.</p>
+                    </a>
+                    <a class="dashboard-card" href="/aprobaciones-comerciales.html">
+                        <div class="dashboard-card-icon">&#129309;</div>
+                        <h3>Aprobaciones</h3>
+                        <p>Accede al flujo comercial ACECF desde una entrada dedicada.</p>
+                    </a>
+                    <a class="dashboard-card" href="/simulacion-ecf.html">
+                        <div class="dashboard-card-icon">&#128200;</div>
+                        <h3>Simulacion</h3>
+                        <p>Consulta metas y seguimiento previo a la certificacion formal.</p>
+                    </a>
+                </section>
+
+                <section class="dashboard-note">
+                    <div class="card">
+                        <h3>Empresa activa</h3>
+                        <p>Usa el selector superior para conservar contexto al entrar al modulo de comprobantes e-CF.</p>
+                    </div>
+                    <div class="card">
+                        <h3>Entrada principal</h3>
+                        <p>Desde ahora la portada del portal vive en <code>/dashboard.html</code> y <code>/index.html</code> solo redirige.</p>
+                    </div>
+                </section>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

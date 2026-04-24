@@ -96,6 +96,9 @@ namespace FacturacionDGII.Infrastructure.Migrations
                     b.Property<string>("TrackId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal?>("ValorPagar")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -142,8 +145,8 @@ namespace FacturacionDGII.Infrastructure.Migrations
                         .HasDefaultValue("Certification");
 
                     b.Property<string>("CertificatePassword")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<string>("CertificatePath")
                         .HasMaxLength(500)

@@ -9,8 +9,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
+using FacturacionDGII.Core.Interfaces;
 using FacturacionDGII.Core.Models;
 using FacturacionDGII.Infrastructure.Data;
+using FacturacionDGII.Api.Helpers;
 using System.Text.Json;
 
 namespace FacturacionDGII.Api.Controllers
@@ -25,21 +27,26 @@ namespace FacturacionDGII.Api.Controllers
             private readonly ApplicationDbContext _db;
             private readonly ILogger<EmpresasController> _logger;
             private readonly string _companyDataRoot;
+            private readonly IHostEnvironment _hostEnvironment;
             private readonly IHttpClientFactory _httpClientFactory;
             private readonly IConfiguration _configuration;
+            private readonly ICertificatePasswordProtector _certificatePasswordProtector;
 
         public EmpresasController(
             ApplicationDbContext db,
             ILogger<EmpresasController> logger,
             IHostEnvironment hostEnvironment,
             IHttpClientFactory httpClientFactory,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ICertificatePasswordProtector certificatePasswordProtector)
         {
             _db = db;
             _logger = logger;
             _companyDataRoot = Path.Combine(hostEnvironment.ContentRootPath, "CompanyData", "Empresas");
+            _hostEnvironment = hostEnvironment;
             _httpClientFactory = httpClientFactory;
             _configuration = configuration;
+            _certificatePasswordProtector = certificatePasswordProtector;
             Directory.CreateDirectory(_companyDataRoot);
         }
 
@@ -51,16 +58,17 @@ namespace FacturacionDGII.Api.Controllers
                 .OrderBy(e => e.RazonSocial)
                 .ToListAsync();
 
-            var result = empresas.Select(e => new
-            {
-                e.Id,
-                e.Rnc,
-                e.RazonSocial,
-                e.Ambiente,
-                e.Activa,
-                TieneCertificado = !string.IsNullOrEmpty(e.CertificatePath) && System.IO.File.Exists(e.CertificatePath),
-                CertificatePath = GetRelativeCertificatePath(e),
-                StorageFolder = GetRelativeCompanyFolder(e)
+            var result = empresas.Select(e => {
+                var fullCertPath = string.IsNullOrEmpty(e.CertificatePath) ? null : Path.GetFullPath(e.CertificatePath, _hostEnvironment.ContentRootPath);
+                return new
+                {
+                    e.Id,
+                    e.Rnc,
+                    e.RazonSocial,
+                    e.Ambiente,
+                    e.Activa,
+                    TieneCertificado = !string.IsNullOrEmpty(fullCertPath) && System.IO.File.Exists(fullCertPath)
+                };
             }).ToList();
 
             return Ok(result);
@@ -73,6 +81,7 @@ namespace FacturacionDGII.Api.Controllers
             var empresa = await _db.Empresas.FindAsync(id);
             if (empresa == null) return NotFound(new { error = $"Empresa {id} no encontrada." });
 
+            var fullCertPath = string.IsNullOrEmpty(empresa.CertificatePath) ? null : Path.GetFullPath(empresa.CertificatePath, _hostEnvironment.ContentRootPath);
             return Ok(new
             {
                 empresa.Id,
@@ -80,9 +89,7 @@ namespace FacturacionDGII.Api.Controllers
                 empresa.RazonSocial,
                 empresa.Ambiente,
                 empresa.Activa,
-                TieneCertificado = !string.IsNullOrEmpty(empresa.CertificatePath) && System.IO.File.Exists(empresa.CertificatePath),
-                CertificatePath = GetRelativeCertificatePath(empresa),
-                StorageFolder = GetRelativeCompanyFolder(empresa)
+                TieneCertificado = !string.IsNullOrEmpty(fullCertPath) && System.IO.File.Exists(fullCertPath)
             });
         }
 
@@ -123,7 +130,10 @@ namespace FacturacionDGII.Api.Controllers
             if (!string.IsNullOrWhiteSpace(req.RazonSocial)) empresa.RazonSocial = req.RazonSocial.Trim();
             if (!string.IsNullOrWhiteSpace(req.Ambiente)) empresa.Ambiente = req.Ambiente.Trim();
             if (req.Activa.HasValue) empresa.Activa = req.Activa.Value;
-            if (!string.IsNullOrWhiteSpace(req.CertificatePassword)) empresa.CertificatePassword = req.CertificatePassword;
+            if (!string.IsNullOrWhiteSpace(req.CertificatePassword))
+            {
+                empresa.CertificatePassword = _certificatePasswordProtector.Protect(req.CertificatePassword);
+            }
 
             await _db.SaveChangesAsync();
             await SaveCompanyMetadataAsync(empresa);
@@ -178,8 +188,9 @@ namespace FacturacionDGII.Api.Controllers
                 var certPath = Path.Combine(certDirectory, certFileName);
                 await System.IO.File.WriteAllBytesAsync(certPath, certBytes);
 
-                empresa.CertificatePath = certPath;
-                empresa.CertificatePassword = password;
+                // Guardar la ruta RELATIVA en la BD para mayor portabilidad (HAL-002)
+                empresa.CertificatePath = Path.GetRelativePath(_hostEnvironment.ContentRootPath, certPath);
+                empresa.CertificatePassword = _certificatePasswordProtector.Protect(password);
                 await _db.SaveChangesAsync();
                 await SaveCompanyMetadataAsync(empresa);
 
@@ -187,15 +198,13 @@ namespace FacturacionDGII.Api.Controllers
                 return Ok(new
                 {
                     mensaje = "Certificado instalado correctamente.",
-                    sujeto = cert.Subject,
-                    certificatePath = GetRelativeCertificatePath(empresa),
-                    storageFolder = GetRelativeCompanyFolder(empresa)
+                    sujeto = cert.Subject
                 });
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Certificado inválido para Empresa ID={Id}", id);
-                return BadRequest(new { error = $"No se pudo abrir el certificado: {ex.Message}" });
+                return ApiErrorResponses.BadRequest(this, "No se pudo validar el certificado cargado.");
             }
         }
 
@@ -237,7 +246,7 @@ namespace FacturacionDGII.Api.Controllers
                 if (!response.IsSuccessStatusCode)
                 {
                     _logger.LogWarning("Lookup RNC WPT falló. Status={Status} Body={Body}", response.StatusCode, rawBody);
-                    return StatusCode((int)response.StatusCode, new { error = "No se pudo consultar el RNC en WPT.", detail = rawBody });
+                    return ApiErrorResponses.StatusCode(this, (int)response.StatusCode, "No se pudo consultar el RNC en WPT.");
                 }
 
                 var parsed = ParseLookupResponse(rawBody);
@@ -246,13 +255,12 @@ namespace FacturacionDGII.Api.Controllers
                     rnc = rnc,
                     razonSocial = parsed.RazonSocial,
                     nombreComercial = parsed.NombreComercial,
-                    raw = parsed.Raw
                 });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error consultando RNC {Rnc} en WPT.", rnc);
-                return StatusCode(502, new { error = "Error consultando el servicio WPT.", detail = ex.Message });
+                return ApiErrorResponses.StatusCode(this, 502, "Error consultando el servicio WPT.");
             }
         }
 
@@ -266,7 +274,7 @@ namespace FacturacionDGII.Api.Controllers
         private string GetRelativeCompanyFolder(Empresa empresa)
         {
             var fullPath = GetCompanyDirectory(empresa);
-            return Path.GetRelativePath(Directory.GetCurrentDirectory(), fullPath);
+            return Path.GetRelativePath(_hostEnvironment.ContentRootPath, fullPath);
         }
 
         private string? GetRelativeCertificatePath(Empresa empresa)
@@ -274,7 +282,7 @@ namespace FacturacionDGII.Api.Controllers
             if (string.IsNullOrWhiteSpace(empresa.CertificatePath))
                 return null;
 
-            return Path.GetRelativePath(Directory.GetCurrentDirectory(), empresa.CertificatePath);
+            return Path.GetRelativePath(_hostEnvironment.ContentRootPath, empresa.CertificatePath);
         }
 
         private async Task SaveCompanyMetadataAsync(Empresa empresa)

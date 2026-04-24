@@ -1,8 +1,8 @@
 {
-  "name": "Portal de Certificación e-CF",
-  "short_name": "e-CF Portal",
+  "name": "Certificador WPT",
+  "short_name": "Certificador WPT",
   "description": "Portal de certificación para emisión, revisión y envío de comprobantes electrónicos.",
-  "start_url": "/",
+  "start_url": "/dashboard.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",

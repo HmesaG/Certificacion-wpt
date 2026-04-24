@@ -15,5 +15,8 @@ namespace FacturacionDGII.Core.Models
         public bool? Approved { get; set; }
         public string? TrackId { get; set; }
         public string? Message { get; set; }
+
+        // Multi-empresa support
+        public int? EmpresaId { get; set; }
     }
 }
