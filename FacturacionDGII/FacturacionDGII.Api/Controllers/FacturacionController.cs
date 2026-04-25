@@ -258,7 +258,6 @@ namespace FacturacionDGII.Api.Controllers
                 var docIdsOfCompany = await _context.EcfDocuments
                     .Where(d => d.EmpresaId == empresaId.Value)
                     .Select(d => d.Id)
-                    .Cast<int?>()
                     .ToListAsync();
 
                 entries = entries.Where(e => e.DocumentId.HasValue && docIdsOfCompany.Contains(e.DocumentId.Value)).ToList();
