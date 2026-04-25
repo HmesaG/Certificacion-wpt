@@ -47,9 +47,11 @@ builder.Services.AddHttpClient("DgiiClient", client =>
         sleepDurationProvider: retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
         onRetry: (outcome, timespan, retryAttempt, context) =>
         {
-            // El logger no está disponible aquí directamente, pero Polly registra internamente
-            Console.WriteLine($"[Polly] Retry #{retryAttempt} → esperando {timespan.TotalSeconds}s. " +
-                              $"Causa: {outcome.Exception?.Message ?? outcome.Result?.StatusCode.ToString()}");
+            var logger = builder.Services.BuildServiceProvider().GetService<ILoggerFactory>()?.CreateLogger("Polly");
+            logger?.LogWarning(
+                "[Polly] Retry #{RetryAttempt} → esperando {WaitSeconds}s. Causa: {Cause}",
+                retryAttempt, timespan.TotalSeconds,
+                outcome.Exception?.Message ?? outcome.Result?.StatusCode.ToString());
         }))
 .AddPolicyHandler(HttpPolicyExtensions
     .HandleTransientHttpError()
